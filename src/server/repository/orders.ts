@@ -192,83 +192,128 @@ export async function create(
         input.expectedTotal === subtotal + shippingFee,
       "결제 금액이 변경됐습니다. 장바구니를 새로고침해 주세요.",
     );
-    const id = uuid();
-    const expiresAt = new Date(
-      Date.now() + settings.reservationMinutes * 60_000,
-    );
-    const order: typeof orders.$inferSelect = {
-      id,
-      number: `order-${id}`,
-      customerId: customer.id,
-      customerEmail: customer.email,
+    return insertOrder(tx, add, {
+      customer,
       requestKey: input.requestKey,
-      subtotal,
+      address: JSON.stringify(input.address),
       shippingFee,
-      total: subtotal + shippingFee,
-      shippingAddress: JSON.stringify(input.address),
-      expiresAt,
-      status: "pending",
-      paymentStatus: "unpaid",
-      fulfillmentStatus: "unfulfilled",
-      ...stamp(),
-    };
-    add(tx.insert(orders).values(order));
-    for (const item of input.items) {
-      const row = rows.find((r) => r.sku.id === item.skuId)!;
-      add(
-        tx
-          .update(skus)
-          .set({
-            reserved: sql`${skus.reserved} + ${item.quantity}`,
-            ...updated(),
-          })
-          .where(eq(skus.id, item.skuId)),
-      );
-      ensure(
-        row.sku.onHand - row.sku.reserved >= item.quantity,
-        `${row.product.name}의 재고가 부족합니다.`,
-        "OUT_OF_STOCK",
-      );
-      const images: unknown[] = JSON.parse(row.product.images);
-      add(
-        tx.insert(orderItems).values({
-          id: uuid(),
-          orderId: id,
-          skuId: item.skuId,
-          productName: row.product.name,
-          skuCode: row.sku.code,
-          options: row.sku.options,
-          unitPrice: row.sku.price,
-          quantity: item.quantity,
-          image: images[0] ? JSON.stringify(images[0]) : null,
-          ...stamp(),
-        }),
-      );
-      add(
-        tx.insert(inventoryReservations).values({
-          id: uuid(),
-          orderId: id,
-          skuId: item.skuId,
-          quantity: item.quantity,
-          expiresAt,
-          ...stamp(),
-        }),
-      );
-    }
+      mode: settings.mode,
+      reservationMinutes: settings.reservationMinutes,
+      lines: input.items.map(({ skuId, quantity }) => {
+        const row = rows.find((r) => r.sku.id === skuId)!;
+        return { ...row, quantity, unitPrice: row.sku.price };
+      }),
+    });
+  });
+}
+type OrderDraft = {
+  customer: { id: string; email: string };
+  requestKey: string;
+  /** 주소 JSON. */
+  address: string;
+  shippingFee: number;
+  mode: "test" | "live";
+  reservationMinutes: number;
+  lines: {
+    sku: typeof skus.$inferSelect;
+    product: typeof products.$inferSelect;
+    quantity: number;
+    unitPrice: number;
+  }[];
+  /** 정기배송 주문이면 그 id. 손님을 거치지 않고 바로 카드로 결제한다. */
+  subscriptionId?: string;
+};
+/** 주문, 상품 줄, 재고 예약, 결제 대기를 한 번에 넣는다. 금액 확인은 부르는 쪽이 먼저 한다. */
+export function insertOrder(
+  tx: Executor,
+  add: AddStatement,
+  draft: OrderDraft,
+) {
+  const { customer, lines, shippingFee, subscriptionId } = draft;
+  const id = uuid();
+  const expiresAt = new Date(Date.now() + draft.reservationMinutes * 60_000);
+  const subtotal = lines.reduce(
+    (sum, line) => sum + line.unitPrice * line.quantity,
+    0,
+  );
+  const order: typeof orders.$inferSelect = {
+    id,
+    number: `order-${id}`,
+    customerId: customer.id,
+    customerEmail: customer.email,
+    subscriptionId: subscriptionId ?? null,
+    requestKey: draft.requestKey,
+    subtotal,
+    shippingFee,
+    total: subtotal + shippingFee,
+    shippingAddress: draft.address,
+    expiresAt,
+    status: "pending",
+    paymentStatus: subscriptionId ? "processing" : "unpaid",
+    fulfillmentStatus: "unfulfilled",
+    ...stamp(),
+  };
+  add(tx.insert(orders).values(order));
+  for (const { sku, product, quantity, unitPrice } of lines) {
     add(
-      tx.insert(payments).values({
+      tx
+        .update(skus)
+        .set({ reserved: sql`${skus.reserved} + ${quantity}`, ...updated() })
+        .where(eq(skus.id, sku.id)),
+    );
+    ensure(
+      sku.onHand - sku.reserved >= quantity,
+      `${product.name}의 재고가 부족합니다.`,
+      "OUT_OF_STOCK",
+    );
+    const images: unknown[] = JSON.parse(product.images);
+    add(
+      tx.insert(orderItems).values({
         id: uuid(),
         orderId: id,
-        providerOrderId: order.number,
-        amount: order.total,
-        idempotencyKey: uuid(),
-        mode: settings.mode,
+        skuId: sku.id,
+        productName: product.name,
+        skuCode: sku.code,
+        options: sku.options,
+        unitPrice,
+        quantity,
+        image: images[0] ? JSON.stringify(images[0]) : null,
         ...stamp(),
       }),
     );
-    add(audit(tx, customer.id, "order.created", id));
-    return order;
-  });
+    add(
+      tx.insert(inventoryReservations).values({
+        id: uuid(),
+        orderId: id,
+        skuId: sku.id,
+        quantity,
+        expiresAt,
+        ...stamp(),
+      }),
+    );
+  }
+  add(
+    tx.insert(payments).values({
+      id: uuid(),
+      orderId: id,
+      providerOrderId: order.number,
+      amount: order.total,
+      idempotencyKey: uuid(),
+      mode: draft.mode,
+      // 정기배송은 만료 정리(ready·failed)에 걸리지 않게 처음부터 승인 확인 중으로 둔다.
+      ...(subscriptionId ? { channel: "billing", status: "confirming" } : {}),
+      ...stamp(),
+    }),
+  );
+  add(
+    audit(
+      tx,
+      subscriptionId ? "subscription" : customer.id,
+      "order.created",
+      id,
+    ),
+  );
+  return order;
 }
 export async function releaseReservations(
   tx: Executor,

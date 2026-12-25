@@ -9,6 +9,7 @@ import type {
   PaymentView,
   CustomerView,
   SettingsView,
+  SubscriptionRow,
   DashboardView,
 } from "@/lib/commerce";
 import type { User } from "@/services/app/api/user";
@@ -16,6 +17,7 @@ import {
   product,
   order,
   payment,
+  subscription,
   customer,
   settings,
   dashboard,
@@ -29,6 +31,7 @@ export type MockData = {
   payments: PaymentView[];
   customers: CustomerView[];
   notifications: NotificationView[];
+  subscriptions: SubscriptionRow[];
   movements: Record<string, MovementView[]>;
   cart: Record<string, number>;
   settings: SettingsView;
@@ -52,6 +55,7 @@ export function createMockData(): MockData {
     orders: [order],
     payments: [payment],
     customers: [customer],
+    subscriptions: [subscription],
     movements: {},
     cart: { [product.skus[0].id]: 2 },
     storefront: emptyStorefront(),

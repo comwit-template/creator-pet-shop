@@ -16,6 +16,8 @@ import {
   ImageField,
 } from "@/services/admin/_components";
 
+import { BannerPicks, ShopRules } from "./shop-rules";
+
 export function StorefrontEditor() {
   const state = useStorefront((s) => ({
     data: s.data.load(),
@@ -92,20 +94,27 @@ function Editor({ initial }: { initial: StorefrontInput }) {
     <AdminPage width="4xl">
       <AdminSection title="홈 배너 · 진열">
         <p className="text-body text-soft-foreground">
-          위에서부터 노출합니다. 켜진 배너가 홈 첫 지면에 표시되고, 배너가
-          없으면 상품이 바로 이어집니다.
+          위에서부터 노출합니다. 배너마다 사진에 놓인 물건의 이름과 편지 한 줄을
+          적고, 사진 옆에 붙일 상품을 고르세요. 아이와 자리와 빛은 그대로 두고
+          물건만 바꿔 찍으면 넘길 때 물건만 바뀝니다.
         </p>
         <fieldset disabled={settings.busy || media.busy} className="space-y-6">
           <ImageField
             label="배너 이미지 추가"
-            helperText="최대 12장. 업로드 후 설명·연결 주소를 입력하고 노출을 켜주세요."
+            helperText="가로 16:9로 최대 12장. 업로드 후 설명·연결 주소를 입력하고 노출을 켜주세요."
             disabled={draft.banners.length >= 12}
             onImage={(image) =>
               setDraft((old) => ({
                 ...old,
                 banners: [
                   ...old.banners,
-                  { image, alt: "", href: "/products", enabled: false },
+                  {
+                    image,
+                    alt: "",
+                    href: "/products",
+                    enabled: false,
+                    productIds: [],
+                  },
                 ],
               }))
             }
@@ -122,6 +131,35 @@ function Editor({ initial }: { initial: StorefrontInput }) {
                 alt={banner.alt}
                 className="max-h-48 w-full object-contain"
               />
+              <div className="flex items-end gap-3">
+                {banner.mobileImage && (
+                  <>
+                    <img
+                      src={banner.mobileImage.thumb ?? banner.mobileImage.url}
+                      width={banner.mobileImage.width}
+                      height={banner.mobileImage.height}
+                      alt={`배너 ${index + 1} 휴대폰 사진`}
+                      className="h-32 w-auto rounded-control"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        updateBanner(index, { mobileImage: undefined })
+                      }
+                    >
+                      휴대폰 사진 제거
+                    </Button>
+                  </>
+                )}
+              </div>
+              <ImageField
+                label={
+                  banner.mobileImage ? "휴대폰 사진 바꾸기" : "휴대폰 사진"
+                }
+                helperText="세로 4:5로 올립니다. 위쪽 5분의 1에 편지 글이 얹히니 비워 두세요. 없으면 가로 사진을 잘라 씁니다."
+                onImage={(mobileImage) => updateBanner(index, { mobileImage })}
+              />
               <TextField label={`배너 ${index + 1} 설명`} required>
                 <Input
                   value={banner.alt}
@@ -131,37 +169,33 @@ function Editor({ initial }: { initial: StorefrontInput }) {
                 />
               </TextField>
               <TextField
-                label="제목"
-                helperText="비우면 사진만 나옵니다. 글자가 들어간 사진이면 비워두세요."
+                label="물건 이름"
+                helperText="배너를 고르는 단추의 이름입니다."
               >
                 <Input
                   value={banner.title ?? ""}
-                  maxLength={60}
+                  maxLength={20}
                   onChange={(event) =>
                     updateBanner(index, { title: event.target.value })
                   }
                 />
               </TextField>
-              <TextField label="짧은 설명">
+              <TextField
+                label="편지 한 줄"
+                helperText="사진 위, 가게 이름 아래에 나옵니다."
+              >
                 <Input
                   value={banner.text ?? ""}
-                  maxLength={120}
+                  maxLength={60}
                   onChange={(event) =>
                     updateBanner(index, { text: event.target.value })
                   }
                 />
               </TextField>
-              <TextField label="바탕색">
-                <Input
-                  bare
-                  type="color"
-                  className="size-9 cursor-pointer rounded-control"
-                  value={banner.color ?? "#f3f3f3"}
-                  onChange={(event) =>
-                    updateBanner(index, { color: event.target.value })
-                  }
-                />
-              </TextField>
+              <BannerPicks
+                value={banner.productIds}
+                onChange={(productIds) => updateBanner(index, { productIds })}
+              />
               <TextField label="연결 주소" required>
                 <Input
                   value={banner.href}
@@ -248,7 +282,9 @@ function Editor({ initial }: { initial: StorefrontInput }) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => updateCollection(index, { image: undefined })}
+                    onClick={() =>
+                      updateCollection(index, { image: undefined })
+                    }
                   >
                     사진 제거
                   </Button>
@@ -256,7 +292,7 @@ function Editor({ initial }: { initial: StorefrontInput }) {
               ) : null}
               <ImageField
                 label={collection.image ? "사진 바꾸기" : "큰 사진"}
-                helperText="상품 옆에 크게 놓입니다. 비우면 상품만 나옵니다."
+                helperText="상품 옆에 크게 놓입니다. 상품 네 개와 어울립니다. 비우면 상품만 나옵니다."
                 onImage={(image) => updateCollection(index, { image })}
               />
               <div className="flex flex-wrap gap-2">
@@ -300,9 +336,7 @@ function Editor({ initial }: { initial: StorefrontInput }) {
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() =>
-                    updateCollection(index, { productIds: [] })
-                  }
+                  onClick={() => updateCollection(index, { productIds: [] })}
                 >
                   선택 초기화
                 </Button>
@@ -368,6 +402,10 @@ function Editor({ initial }: { initial: StorefrontInput }) {
               />
             </section>
           )}
+          <ShopRules
+            draft={draft}
+            onChange={(patch) => setDraft({ ...draft, ...patch })}
+          />
           <Button onClick={() => void settings.actions.save(draft)}>
             홈 콘텐츠 저장
           </Button>

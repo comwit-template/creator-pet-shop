@@ -17,7 +17,15 @@ const STATIC_SHELL_CACHE_SECONDS = 365 * 24 * 60 * 60;
 // Pages for signing in, paying, a signed-in account or managing the site are
 // never framed by another origin, the console included. Add the path here when
 // such a page gets a different address.
-const SELF_ONLY_FRAME_PATHS = [ADMIN_BASE_PATH, "/login", "/signup", "/checkout", "/account"];
+const SELF_ONLY_FRAME_PATHS = [
+  ADMIN_BASE_PATH,
+  "/login",
+  "/signup",
+  "/checkout",
+  "/account",
+  // 연결한 뒤에는 이 화면에서 카드 등록과 해지를 한다.
+  ...(process.env.NEXT_PUBLIC_SHOP_MODE === "live" ? ["/subscribe"] : []),
+];
 const frameProtectionHeaders = frameHeaderRules({
   development: process.env.NODE_ENV === "development",
   selfOnlyPaths: SELF_ONLY_FRAME_PATHS,

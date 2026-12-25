@@ -2,12 +2,14 @@ import { catalog as liveCatalog } from "@/services/app/api/catalog";
 import { storefront as liveStorefront } from "@/services/app/api/storefront";
 import { cart as liveCart } from "@/services/app/api/cart";
 import { customerOrders as liveOrders } from "@/services/app/api/orders";
+import { subscriptions as liveSubscriptions } from "@/services/app/api/subscriptions";
 import { user as liveUser } from "@/services/app/api/user";
 import {
   sampleCart,
   sampleCatalog,
   sampleOrders,
   sampleStorefront,
+  sampleSubscriptions,
   sampleUser,
 } from "@/lib/sample-shop";
 import { sampleShop } from "@/lib/shop-mode";
@@ -20,4 +22,7 @@ export const catalog = sampleShop ? sampleCatalog : liveCatalog;
 export const storefront = sampleShop ? sampleStorefront : liveStorefront;
 export const cart = sampleShop ? sampleCart : liveCart;
 export const customerOrders = sampleShop ? sampleOrders : liveOrders;
+export const subscriptions = sampleShop
+  ? sampleSubscriptions
+  : liveSubscriptions;
 export const user = sampleShop ? sampleUser : liveUser;

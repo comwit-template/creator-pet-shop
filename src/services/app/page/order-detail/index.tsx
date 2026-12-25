@@ -1,5 +1,8 @@
 "use client";
+import { formatMoney } from "@/lib/commerce";
+import { commerceText } from "@/lib/ui-text";
 import { useOrders } from "@/services/app/state/orders";
+import { Shot } from "@/services/app/_components/shot";
 import { Button } from "@/lib/components/ui/button";
 import { Alert } from "@/lib/components/ui/alert";
 export { OrderDetailSkeleton } from "./skeleton";
@@ -25,37 +28,31 @@ export default function OrderDetail({ orderId }: { orderId: string }) {
       </p>
     );
   return (
-    <main className="shop-section">
+    <main className="shop-section do-narrow">
       <h1 className="shop-page-title">주문 상세</h1>
       <p>
         {order.number} · {order.createdLabel}
       </p>
-      <p className="mt-3">
+      <p className="mt-1 mb-8">
         {order.statusLabel} · {order.paymentLabel} · {order.fulfillmentLabel}
       </p>
       <ul className="shop-cart-list">
         {order.items.map((item) => (
           <li key={item.id}>
-            {item.image && (
-              <img
-                src={item.image.thumb ?? item.image.url}
-                width={item.image.width}
-                height={item.image.height}
-                alt=""
-                className="w-20"
-              />
-            )}
+            <Shot image={item.image} className="do-thumb" />
             <div>
               <h2>{item.name}</h2>
               <p>
-                {item.optionLabel} · {item.quantity}개
+                {item.optionLabel !== commerceText.defaultOption &&
+                  `${item.optionLabel} · `}
+                {item.quantity}개
               </p>
-              <strong>{item.priceLabel}</strong>
             </div>
+            <strong>{formatMoney(item.unitPrice * item.quantity)}</strong>
           </li>
         ))}
       </ul>
-      <dl className="my-8 grid gap-3">
+      <dl className="do-facts my-8">
         <div>
           <dt>상품 금액</dt>
           <dd>{order.subtotalLabel}</dd>

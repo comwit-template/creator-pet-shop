@@ -8,9 +8,10 @@ import {
   notificationRepository,
   orderRepository,
   paymentRepository,
+  subscriptionRepository,
   CommerceError,
 } from "@/server/repository";
-import { confirmSchema } from "@/lib/commerce";
+import { confirmSchema, entityId } from "@/lib/commerce";
 
 function destination(request: Request, result: string, orderId?: string) {
   const url = new URL("/checkout/result", config.APP_URL ?? request.url);
@@ -48,6 +49,44 @@ export async function paymentFailure(request: Request) {
   await connection();
   // A failed browser redirect is not proof of a failed debit. Leave authoritative state alone.
   return destination(request, "failed");
+}
+/** 카드 등록 창에서 돌아온 결과를 정기배송 화면으로 넘긴다. */
+function subscribePage(request: Request, result: string) {
+  const url = new URL("/subscribe", config.APP_URL ?? request.url);
+  url.searchParams.set("result", result);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: url.toString(),
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+export async function billingSuccess(request: Request) {
+  try {
+    const user = await requireCustomer();
+    const params = new URL(request.url).searchParams;
+    const key = z.string().min(1).max(300);
+    const result = await subscriptionRepository.activate(
+      entityId.parse(params.get("subscription")),
+      {
+        authKey: key.parse(params.get("authKey")),
+        customerKey: key.parse(params.get("customerKey")),
+      },
+      user.id,
+    );
+    after(async () => {
+      await notificationRepository.processPending();
+    });
+    return subscribePage(request, result);
+  } catch {
+    return subscribePage(request, "failed");
+  }
+}
+export async function billingFailure(request: Request) {
+  await connection();
+  return subscribePage(request, "canceled");
 }
 export async function paymentWebhook(request: Request) {
   if (!request.headers.get("content-type")?.includes("application/json"))
@@ -126,6 +165,13 @@ export async function commerceMaintenance(request: Request) {
     return Response.json({ expired: await orderRepository.expirePending() });
   if (url.pathname.endsWith("/send-notifications"))
     return Response.json(await notificationRepository.processPending());
+  if (url.pathname.endsWith("/bill-subscriptions")) {
+    const billed = await subscriptionRepository.billDue();
+    after(async () => {
+      await notificationRepository.processPending();
+    });
+    return Response.json(billed);
+  }
   const result = await paymentRepository.reconcilePending();
   after(async () => {
     await notificationRepository.processPending();

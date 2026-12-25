@@ -62,6 +62,16 @@ export const config = {
         : undefined)
     );
   },
+  // 정기배송은 토스 자동결제(빌링) 계약과 API 개별 연동 키가 따로 필요하다. 없으면 신청을 받지 않는다.
+  get TOSS_BILLING_CLIENT_KEY() {
+    return process.env.TOSS_BILLING_CLIENT_KEY?.trim();
+  },
+  get TOSS_BILLING_SECRET_KEY() {
+    return process.env.TOSS_BILLING_SECRET_KEY?.trim();
+  },
+  get TOSS_BILLING_MID() {
+    return process.env.TOSS_BILLING_MID?.trim();
+  },
   get PAYMENT_MODE() {
     return process.env.PAYMENT_MODE ?? "test";
   },

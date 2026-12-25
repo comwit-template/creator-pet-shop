@@ -1,6 +1,6 @@
 {
   "schemaFiles": {
-    "src/server/db/schema.ts": "877c8095acbef5491562a287b5f31f0db19685360e9e2880bb3322a9fabbb6ff",
+    "src/server/db/schema.ts": "dcb442549c1e49965ff008f34d1f65e98c8357a0c3f24f5ddce7ef5d497872a0",
     "src/server/db/plugin/auth/app-schema.ts": "fa15cb45aa66a18b06a5cdd61e5eb8622b79936ca25a1e2473823ddf3169293f",
     "src/server/db/plugin/auth/admin-schema.ts": "9a8361b999bf993723dc1ba8d0587b0d09214523186607164a24097afb4c9f83"
   },
@@ -1597,6 +1597,12 @@
           "primaryKey": false
         },
         {
+          "name": "subscription_id",
+          "type": "text",
+          "nullable": true,
+          "primaryKey": false
+        },
+        {
           "name": "expires_at",
           "type": "integer",
           "nullable": false,
@@ -1634,6 +1640,14 @@
         }
       ],
       "indexes": [
+        {
+          "name": "orders_subscription_idx",
+          "unique": false,
+          "columns": [
+            "subscription_id",
+            "status"
+          ]
+        },
         {
           "name": "orders_number_uq",
           "unique": true,
@@ -1744,6 +1758,12 @@
         },
         {
           "name": "mode",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "channel",
           "type": "text",
           "nullable": false,
           "primaryKey": false
@@ -2475,6 +2495,180 @@
       ]
     },
     {
+      "name": "subscriptions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": true
+        },
+        {
+          "name": "customer_id",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "customer_email",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "sku_id",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "weeks",
+          "type": "integer",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "unit_price",
+          "type": "integer",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "shipping_fee",
+          "type": "integer",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "shipping_address",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "next_on",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "skipped_from",
+          "type": "text",
+          "nullable": true,
+          "primaryKey": false
+        },
+        {
+          "name": "billing_key",
+          "type": "text",
+          "nullable": true,
+          "primaryKey": false
+        },
+        {
+          "name": "card_label",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "failed_count",
+          "type": "integer",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "ended_at",
+          "type": "integer",
+          "nullable": true,
+          "primaryKey": false
+        },
+        {
+          "name": "end_reason",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "created_at",
+          "type": "integer",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "updated_at",
+          "type": "integer",
+          "nullable": false,
+          "primaryKey": false
+        },
+        {
+          "name": "deleted_at",
+          "type": "integer",
+          "nullable": true,
+          "primaryKey": false
+        }
+      ],
+      "foreignKeys": [
+        {
+          "name": "subscriptions_customer_id_app_auth__user_id_fk",
+          "columns": [
+            "customer_id"
+          ],
+          "targetTable": "app_auth__user",
+          "targetColumns": [
+            "id"
+          ]
+        },
+        {
+          "name": "subscriptions_sku_id_skus_id_fk",
+          "columns": [
+            "sku_id"
+          ],
+          "targetTable": "skus",
+          "targetColumns": [
+            "id"
+          ]
+        }
+      ],
+      "indexes": [
+        {
+          "name": "subscriptions_customer_idx",
+          "unique": false,
+          "columns": [
+            "customer_id",
+            "status",
+            "next_on"
+          ]
+        },
+        {
+          "name": "subscriptions_due_idx",
+          "unique": false,
+          "columns": [
+            "status",
+            "next_on"
+          ]
+        },
+        {
+          "name": "subscriptions_list_idx",
+          "unique": false,
+          "columns": [
+            "deleted_at",
+            "created_at"
+          ]
+        }
+      ]
+    },
+    {
       "name": "webhook_events",
       "columns": [
         {
@@ -2631,6 +2825,11 @@
       "intercepted": false
     },
     {
+      "file": "src/app/(admin)/admin/(dashboard)/subscriptions/page.tsx",
+      "path": "/admin/subscriptions",
+      "intercepted": false
+    },
+    {
       "file": "src/app/(app)/(top-level)/cart/page.tsx",
       "path": "/cart",
       "intercepted": false
@@ -2643,6 +2842,11 @@
     {
       "file": "src/app/(app)/checkout/result/page.tsx",
       "path": "/checkout/result",
+      "intercepted": false
+    },
+    {
+      "file": "src/app/(app)/(top-level)/diary/page.tsx",
+      "path": "/diary",
       "intercepted": false
     },
     {
@@ -2668,6 +2872,11 @@
     {
       "file": "src/app/(app)/(entry)/signup/page.tsx",
       "path": "/signup",
+      "intercepted": false
+    },
+    {
+      "file": "src/app/(app)/(top-level)/subscribe/page.tsx",
+      "path": "/subscribe",
       "intercepted": false
     }
   ]

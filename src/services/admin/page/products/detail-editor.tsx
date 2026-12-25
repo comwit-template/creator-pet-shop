@@ -7,6 +7,7 @@ import { Textarea } from "@/lib/components/ui/textarea";
 import { TextField } from "@/lib/components/ui/text-field";
 import type { ProductDetail, ProductInput } from "@/lib/commerce";
 import { ImageField } from "@/services/admin/_components";
+import { FeedingFields, TrialFields } from "./feeding-fields";
 
 type Table = ProductDetail["table"];
 const tableToText = ({ columns, rows }: Table) =>
@@ -33,7 +34,7 @@ function swap<T>(items: T[], index: number, other: number) {
   return next;
 }
 
-/** 상세페이지 본문: 큰 사진과 글, 옵션별 사진, 상품 정보, 표, 안내. 비운 칸은 화면에 나오지 않는다. */
+/** 상세페이지 본문: 급여표, 먹여 보거나 써 본 기록, 큰 사진과 글, 옵션 색, 상품 정보, 표, 안내. 비운 칸은 화면에 나오지 않는다. */
 export function DetailEditor({
   draft,
   onChange,
@@ -53,6 +54,22 @@ export function DetailEditor({
 
   return (
     <div className="space-y-8">
+      <Group title="급여표">
+        <FeedingFields
+          feeding={draft.detail.feeding}
+          skus={draft.skus}
+          onChange={(feeding) => update({ feeding })}
+        />
+      </Group>
+
+      <Group title="먹여 보거나 써 본 기록">
+        <TrialFields
+          trial={draft.detail.trial}
+          sponsored={draft.detail.sponsored}
+          onChange={update}
+        />
+      </Group>
+
       <Group title="큰 사진과 글">
         {scenes.map((scene, index) => (
           <div key={scene.image.url + index} className="flex gap-4">
@@ -160,8 +177,7 @@ export function DetailEditor({
                 onClick={() =>
                   update({
                     swatches: replace(swatches, index, {
-                      image:
-                        swatch.image === image.url ? undefined : image.url,
+                      image: swatch.image === image.url ? undefined : image.url,
                     }),
                   })
                 }
@@ -206,7 +222,7 @@ export function DetailEditor({
           <div key={index} className="grid grid-cols-[1fr_2fr_auto] gap-3">
             <Input
               aria-label={`정보 ${index + 1} 이름`}
-              placeholder="소재"
+              placeholder="원료"
               maxLength={30}
               value={fact.name}
               onChange={(event) =>
@@ -218,7 +234,7 @@ export function DetailEditor({
             />
             <Input
               aria-label={`정보 ${index + 1} 내용`}
-              placeholder="면 100%"
+              placeholder="포장에 적힌 그대로"
               maxLength={200}
               value={fact.value}
               onChange={(event) =>
@@ -268,7 +284,9 @@ export function DetailEditor({
             value={tableText}
             onChange={(event) => {
               setTableText(event.target.value);
-              update({ table: { ...table, ...textToTable(event.target.value) } });
+              update({
+                table: { ...table, ...textToTable(event.target.value) },
+              });
             }}
           />
         </TextField>
@@ -291,6 +309,28 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="text-title-md">{title}</h3>
       {children}
     </section>
+  );
+}
+
+function Choice({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick(): void;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant={pressed ? "default" : "outline"}
+      aria-pressed={pressed}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
   );
 }
 

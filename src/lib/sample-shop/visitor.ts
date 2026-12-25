@@ -1,12 +1,22 @@
-import { formatMoney, type CartView, type OrderView } from "@/lib/commerce";
+import {
+  addDays,
+  chargeFor,
+  formatMoney,
+  schedule,
+  todayKst,
+  type CartView,
+  type OrderView,
+  type SubscriptionView,
+} from "@/lib/commerce";
 import type { CartAPI } from "@/services/app/api/cart";
 import type { CustomerOrdersAPI } from "@/services/app/api/orders";
+import type { SubscriptionsAPI } from "@/services/app/api/subscriptions";
 import type { UserAPI } from "@/services/app/api/user";
 import { read, write } from "./browser";
 import { sampleData } from "./catalog";
+import { sampleShipping } from "./shipping";
 
-const SHIPPING_FEE = 3000;
-const FREE_SHIPPING_FROM = 50000;
+const SUBSCRIPTIONS = "sample-shop:subscriptions";
 const CART = "sample-shop:cart";
 const ORDERS = "sample-shop:orders";
 
@@ -57,7 +67,9 @@ export const sampleCart: CartAPI = {
       0,
     );
     const shippingFee =
-      items.length && subtotal < FREE_SHIPPING_FROM ? SHIPPING_FEE : 0;
+      items.length && subtotal < sampleShipping.freeFrom
+        ? sampleShipping.fee
+        : 0;
     const total = subtotal + shippingFee;
     return {
       items,
@@ -162,5 +174,121 @@ export const sampleOrders: CustomerOrdersAPI & {
     write(ORDERS, [order, ...savedOrders()].slice(0, 10));
     write(CART, {});
     return id;
+  },
+};
+
+type SavedSubscription = {
+  id: string;
+  skuId: string;
+  quantity: number;
+  weeks: number;
+  total: number;
+  nextOn: string;
+  skippedFrom?: string;
+};
+const savedSubscriptions = () => read<SavedSubscription[]>(SUBSCRIPTIONS, []);
+/** 견본은 결제하지 않는다. 날짜가 지났으면 받은 것으로 보고 다음 날짜로 넘긴다. */
+function upcoming(saved: SavedSubscription): SavedSubscription {
+  const today = todayKst();
+  let { nextOn } = saved;
+  while (nextOn < today) nextOn = addDays(nextOn, saved.weeks * 7);
+  return nextOn === saved.nextOn
+    ? saved
+    : { ...saved, nextOn, skippedFrom: undefined };
+}
+const changeSubscription = (
+  id: string,
+  change: (saved: SavedSubscription) => SavedSubscription | null,
+) =>
+  write(
+    SUBSCRIPTIONS,
+    savedSubscriptions().flatMap((saved) =>
+      saved.id === id ? (change(upcoming(saved)) ?? []) : saved,
+    ),
+  );
+const findSku = (skuId: string) => {
+  for (const product of sampleData.products) {
+    const sku = product.skus.find(({ id }) => id === skuId);
+    if (sku) return { product, sku };
+  }
+  return null;
+};
+
+/** 결제와 배송이 없는 정기배송. 이 브라우저에만 남긴다. */
+export const sampleSubscriptions: SubscriptionsAPI = {
+  async mine() {
+    return savedSubscriptions()
+      .map(upcoming)
+      .sort((a, b) => a.nextOn.localeCompare(b.nextOn))
+      .flatMap((saved): SubscriptionView[] => {
+        const found = findSku(saved.skuId);
+        if (!found) return [];
+        const { product, sku } = found;
+        return [
+          {
+            id: saved.id,
+            productId: product.id,
+            name: product.name,
+            optionLabel: sku.optionLabel,
+            image: product.images[0] ?? null,
+            quantity: saved.quantity,
+            weeks: saved.weeks,
+            total: saved.total,
+            totalLabel: formatMoney(saved.total),
+            status: "active",
+            ...schedule(saved.nextOn, saved.weeks),
+            skipped: Boolean(
+              saved.skippedFrom && saved.skippedFrom > todayKst(),
+            ),
+            cardLabel: "",
+          },
+        ];
+      });
+  },
+  async start({ skuId, quantity, weeks }) {
+    const found = findSku(skuId);
+    if (!found || !found.product.detail.feeding.guide.length)
+      throw new Error("정기배송으로 받을 수 없는 상품이에요.");
+    if (found.sku.available < quantity)
+      throw new Error("지금은 재고가 모자라요.");
+    const { discount } = sampleData.home.subscribe;
+    const { total } = chargeFor(
+      found.sku.price,
+      quantity,
+      discount,
+      sampleShipping,
+    );
+    write(
+      SUBSCRIPTIONS,
+      [
+        {
+          id: `sample-${Date.now()}`,
+          skuId,
+          quantity,
+          weeks,
+          total,
+          nextOn: addDays(todayKst(), weeks * 7),
+        },
+        ...savedSubscriptions(),
+      ].slice(0, 10),
+    );
+    return null;
+  },
+  async skip(id) {
+    changeSubscription(id, (saved) => ({
+      ...saved,
+      nextOn: addDays(saved.nextOn, saved.weeks * 7),
+      skippedFrom: saved.skippedFrom ?? saved.nextOn,
+    }));
+  },
+  async unskip(id) {
+    changeSubscription(id, (saved) => ({
+      ...saved,
+      nextOn: saved.skippedFrom ?? saved.nextOn,
+      skippedFrom: undefined,
+    }));
+  },
+  async cancel(id) {
+    changeSubscription(id, () => null);
   },
 };

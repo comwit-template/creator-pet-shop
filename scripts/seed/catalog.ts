@@ -15,9 +15,13 @@ export function samplePhotos(): Record<string, string> {
     ...products.flatMap(({ images, detail }) => [
       ...images,
       ...detail.scenes.map((scene) => scene.image),
+      ...(detail.trial.image ? [detail.trial.image] : []),
     ]),
     ...categories.flatMap((category) => category.image ?? []),
-    ...home.banners.map((banner) => banner.image),
+    ...home.banners.flatMap(({ image, mobileImage }) => [
+      image,
+      ...(mobileImage ? [mobileImage] : []),
+    ]),
     ...home.collections.flatMap((section) => section.image ?? []),
   ];
   return Object.fromEntries(images.map(({ url }) => [url, "public" + url]));
@@ -72,6 +76,12 @@ export async function seedCatalog(photos: Record<string, ImageAsset>) {
               ...scene,
               image: uploaded(scene.image),
             })),
+            trial: {
+              ...detail.trial,
+              ...(detail.trial.image
+                ? { image: uploaded(detail.trial.image) }
+                : {}),
+            },
             swatches: detail.swatches.map(({ image, ...swatch }) => ({
               ...swatch,
               ...(image ? { image: photos[image].url } : {}),
@@ -111,9 +121,13 @@ export async function seedCatalog(photos: Record<string, ImageAsset>) {
   const homeKept = Boolean(await storefrontRepository.find());
   if (!homeKept)
     await storefrontRepository.save({
-      banners: home.banners.map((banner) => ({
+      banners: home.banners.map(({ products, ...banner }) => ({
         ...banner,
+        productIds: products.flatMap((p) => productIds.get(p.slug) ?? []),
         image: uploaded(banner.image),
+        ...(banner.mobileImage
+          ? { mobileImage: uploaded(banner.mobileImage) }
+          : {}),
         // 견본 주소의 카테고리와 상품은 slug 이므로 저장된 id 로 바꾼다.
         href: banner.href
           .replace(
@@ -130,6 +144,13 @@ export async function seedCatalog(photos: Record<string, ImageAsset>) {
         ...(image ? { image: uploaded(image) } : {}),
         productIds: products.flatMap((p) => productIds.get(p.slug) ?? []),
       })),
+      subscribe: {
+        open: home.subscribe.open,
+        weeks: home.subscribe.weeks,
+        discount: home.subscribe.discount,
+        terms: home.subscribe.terms,
+      },
+      ps: home.ps,
     });
   return { added, homeKept };
 }

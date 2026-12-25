@@ -18,6 +18,10 @@ vi.mock("@/server/db", () => ({ getDb: async () => context.db! }));
 vi.mock("@/server/config", () => ({
   config: {
     SHOP_NAME: "Test shop",
+    SHOP_SHIPPING_FEE: "3000",
+    SHOP_FREE_SHIPPING_THRESHOLD: "50000",
+    STOCK_RESERVATION_MINUTES: "30",
+    PAYMENT_MODE: "test",
     COMWIT_STORAGE_PUBLIC_BASE_URL: "https://assets.invalid",
   },
 }));
@@ -54,38 +58,32 @@ beforeEach(async () => {
   const now = new Date();
   productId = uuid();
   categoryId = uuid();
-  await context.db
-    .insert(schema.categories)
-    .values({
-      id: categoryId,
-      name: "Category",
-      slug: "category",
-      createdAt: now,
-      updatedAt: now,
-    });
-  await context.db
-    .insert(schema.products)
-    .values({
-      id: productId,
-      categoryId,
-      name: "Product",
-      slug: "product",
-      status: "active",
-      images: "[]",
-      createdAt: now,
-      updatedAt: now,
-    });
-  await context.db
-    .insert(schema.mediaAssets)
-    .values({
-      id: uuid(),
-      storageKey: "products/banner.webp",
-      status: "ready",
-      image: JSON.stringify(image),
-      ownerId: "admin",
-      createdAt: now,
-      updatedAt: now,
-    });
+  await context.db.insert(schema.categories).values({
+    id: categoryId,
+    name: "Category",
+    slug: "category",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await context.db.insert(schema.products).values({
+    id: productId,
+    categoryId,
+    name: "Product",
+    slug: "product",
+    status: "active",
+    images: "[]",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await context.db.insert(schema.mediaAssets).values({
+    id: uuid(),
+    storageKey: "products/banner.webp",
+    status: "ready",
+    image: JSON.stringify(image),
+    ownerId: "admin",
+    createdAt: now,
+    updatedAt: now,
+  });
 });
 afterEach(() => {
   client.close();
@@ -93,15 +91,38 @@ afterEach(() => {
 });
 it("publishes administrator uploads, links and order from the persisted home document", async () => {
   const input = {
+    ...emptyStorefront(),
     banners: [
-      { image, alt: "First banner", href: "/products", enabled: true },
-      { image, alt: "Second banner", href: "/cart", enabled: true },
+      {
+        image,
+        alt: "First banner",
+        href: "/products",
+        enabled: true,
+        productIds: [productId, uuid()],
+      },
+      {
+        image,
+        alt: "Second banner",
+        href: "/cart",
+        enabled: true,
+        productIds: [],
+      },
     ],
     collections: [{ title: "Selected", productIds: [productId] }],
   };
+  // 없는 상품을 고른 채로는 저장하지 않는다.
+  await expect(adminSave(input)).rejects.toThrow("상품을 찾을 수 없습니다.");
+  input.banners[0].productIds.pop();
   await adminSave(input);
   expect(await adminFind()).toEqual(input);
   const home = await publicFind();
+  expect(home.banners[0].products.map(({ id }) => id)).toEqual([productId]);
+  // 카드 키가 없으면 정기배송 신청을 열지 않는다.
+  expect(home.subscribe).toMatchObject({
+    open: true,
+    ready: false,
+    shipping: { fee: 3000, freeFrom: 50000 },
+  });
   expect(home.banners.map((banner) => banner.alt)).toEqual([
     "First banner",
     "Second banner",
@@ -114,7 +135,16 @@ it("publishes administrator uploads, links and order from the persisted home doc
 it("renders no artificial banner and removes disabled banners and unpublished collections", async () => {
   expect((await publicFind()).banners).toEqual([]);
   await adminSave({
-    banners: [{ image, alt: "Hidden", href: "/products", enabled: false }],
+    ...emptyStorefront(),
+    banners: [
+      {
+        image,
+        alt: "Hidden",
+        href: "/products",
+        enabled: false,
+        productIds: [],
+      },
+    ],
     collections: [{ title: "Selected", productIds: [productId] }],
   });
   await context
@@ -142,6 +172,7 @@ it("protects editing, validates links and rejects an unverified upload without r
     ).toBe(false);
   await expect(
     adminSave({
+      ...emptyStorefront(),
       banners: [
         {
           image: {
@@ -151,6 +182,7 @@ it("protects editing, validates links and rejects an unverified upload without r
           alt: "Missing",
           href: "/products",
           enabled: true,
+          productIds: [],
         },
       ],
       collections: [],

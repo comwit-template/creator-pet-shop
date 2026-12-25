@@ -16,6 +16,15 @@ vi.mock("@/server/config", async () => ({
   config: {
     SHOP_NAME: (await import("@/lib/shop-info")).shopInfo.name,
     COMWIT_STORAGE_PUBLIC_BASE_URL: "https://assets.invalid",
+    SHOP_SHIPPING_FEE: "3000",
+    SHOP_FREE_SHIPPING_THRESHOLD: "50000",
+    STOCK_RESERVATION_MINUTES: "30",
+    PAYMENT_MODE: "test",
+    // 견본처럼 정기배송을 받을 수 있는 상태로 견준다.
+    TOSS_BILLING_CLIENT_KEY: "test_ck_fixture_only",
+    TOSS_BILLING_SECRET_KEY: "test_sk_fixture_only",
+    TOSS_BILLING_MID: "test-merchant",
+    APP_URL: "http://localhost:3000",
   },
 }));
 vi.mock("@/lib/utils", () => ({ createAction: (fn: unknown) => fn }));
@@ -78,7 +87,9 @@ async function visible(view: unknown) {
   let text = JSON.stringify(view).replaceAll(STORED, "/sample/");
   for (const [id, slug] of slugs) text = text.replaceAll(id, slug);
   return JSON.parse(text, (key, value) =>
-    ["width", "height", "createdLabel"].includes(key) ? undefined : value,
+    ["width", "height", "thumb", "createdLabel"].includes(key)
+      ? undefined
+      : value,
   );
 }
 const allProducts = async () =>
@@ -115,6 +126,10 @@ it("keeps the owner's edits, category photos and stock when it runs again", asyn
   const { id, slug, name } = (await catalogRepository.findCategories())[0];
   await catalogRepository.save(
     { ...presentProduct(product), name: "주인이 고친 상품" },
+    "owner",
+  );
+  await catalogRepository.saveCategory(
+    { id, slug, name, image: Object.values(photos)[0] },
     "owner",
   );
   // 사진을 보내지 않으면 저장된 사진을 그대로 둔다.

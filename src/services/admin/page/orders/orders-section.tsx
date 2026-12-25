@@ -39,6 +39,7 @@ export function OrdersSection(props: {
             {row.original.displayNumber ?? row.original.number}
           </Button>
           <p className="max-w-56 truncate text-caption text-muted-foreground">
+            {row.original.subscription && "정기배송 · "}
             {row.original.customerEmail}
           </p>
         </div>

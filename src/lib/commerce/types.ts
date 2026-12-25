@@ -40,6 +40,8 @@ export type OrderSummary = {
   fulfillmentLabel: string;
   total: number;
   totalLabel: string;
+  /** 정기배송이 만든 주문. */
+  subscription?: boolean;
   createdLabel: string;
   expiresLabel: string;
 };

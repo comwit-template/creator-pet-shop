@@ -206,7 +206,7 @@ export {
   formatOptions,
   formatOrderNumber,
 } from "./format";
-export const emptyPage = <T,>() => ({
+export const emptyPage = <T>() => ({
   items: [] as T[],
   total: 0,
   page: 1,
@@ -217,6 +217,9 @@ export { imageSchema } from "./image";
 export {
   emptyProductDetail,
   productDetailSchema,
+  type Meal,
   type ProductDetail,
 } from "./product-detail";
 export type * from "./types";
+export * from "./calendar";
+export * from "./subscription";

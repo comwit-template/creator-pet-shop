@@ -14,6 +14,10 @@ import {
   type PaymentView,
   type Address,
   type SkuOption,
+  schedule,
+  todayKst,
+  type SubscriptionRow,
+  type SubscriptionView,
 } from "@/lib/commerce";
 import type { ImageAsset } from "@/lib/image";
 import type {
@@ -24,6 +28,7 @@ import type {
   payments,
 } from "@/server/db/schema";
 import type { orderRepository } from "@/server/repository";
+import type { SubscriptionRecord } from "@/server/repository/subscriptions";
 
 const labels: Record<string, string> = {
   draft: "초안",
@@ -53,6 +58,8 @@ const labels: Record<string, string> = {
   adjustment: "재고 조정",
   sale: "판매",
   return: "반품 입고",
+  past_due: "결제 확인 필요",
+  ended: "끝남",
 };
 const historyLabels: Record<string, string> = {
   "order.created": "주문 생성",
@@ -114,6 +121,41 @@ export function presentProduct(
     createdLabel: kstCompactDateTime(product.createdAt),
   };
 }
+export function presentSubscription({
+  subscription: row,
+  sku,
+  product,
+}: SubscriptionRecord): SubscriptionView {
+  const total = row.unitPrice * row.quantity + row.shippingFee;
+  const [image] = JSON.parse(product.images) as ImageAsset[];
+  return {
+    id: row.id,
+    productId: product.id,
+    name: product.name,
+    optionLabel: optionsLabel(sku.options),
+    image: image ?? null,
+    quantity: row.quantity,
+    weeks: row.weeks,
+    total,
+    totalLabel: formatMoney(total),
+    status: row.status === "pending" ? "ended" : row.status,
+    ...schedule(row.nextOn, row.weeks),
+    skipped: Boolean(row.skippedFrom && row.skippedFrom > todayKst()),
+    cardLabel: row.cardLabel,
+  };
+}
+export function presentSubscriptionRow(
+  record: SubscriptionRecord,
+): SubscriptionRow {
+  const { subscription: row } = record;
+  return {
+    ...presentSubscription(record),
+    customerEmail: row.customerEmail,
+    statusLabel: row.status === "active" ? "받는 중" : statusLabel(row.status),
+    endReason: row.endReason,
+    createdLabel: kstCompactDateTime(row.createdAt),
+  };
+}
 export function presentOrder(order: typeof orders.$inferSelect): OrderSummary {
   return {
     id: order.id,
@@ -128,6 +170,7 @@ export function presentOrder(order: typeof orders.$inferSelect): OrderSummary {
     fulfillmentLabel: statusLabel(order.fulfillmentStatus),
     total: order.total,
     totalLabel: formatMoney(order.total),
+    subscription: order.subscriptionId !== null,
     createdLabel: kstCompactDateTime(order.createdAt),
     expiresLabel: kstCompactDateTime(order.expiresAt),
   };

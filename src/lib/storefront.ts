@@ -3,8 +3,10 @@ import type { ImageAsset } from "@/lib/image";
 import {
   imageSchema,
   entityId,
+  subscribeSchema,
   type ProductView,
   type CategoryView,
+  type SubscribeRules,
 } from "@/lib/commerce";
 // Keep links inside this shop; reject protocol-relative and script URLs.
 export const storefrontHref = z
@@ -15,22 +17,25 @@ export const storefrontHref = z
     (value) => /^\/(?!\/)/.test(value) && !/[\\\u0000-\u0020]/.test(value),
     "쇼핑몰 내부 주소를 입력해주세요.",
   );
+/** 첫 화면의 배너 하나 곁에 세로로 붙는 상품 수. */
+export const PICKS = 4;
+const emptyRules = () => subscribeSchema.parse({});
 export const storefrontSchema = z.object({
   banners: z
     .array(
       z.object({
         image: imageSchema,
+        /** 휴대폰에서 보여 줄 세로 사진(4:5). 비우면 가로 사진을 쓴다. */
+        mobileImage: imageSchema.optional(),
         alt: z.string().trim().min(1).max(160),
         href: storefrontHref,
         enabled: z.boolean(),
-        /** 사진 위에 얹는 문구. 제목을 비우면 사진만 나온다(글자가 들어간 사진). */
-        title: z.string().trim().max(60).optional(),
-        text: z.string().trim().max(120).optional(),
-        /** 사진 배경색. 문구 자리의 바탕을 여기에 맞춘다. */
-        color: z
-          .string()
-          .regex(/^#[0-9a-f]{6}$/i)
-          .optional(),
+        /** 곁에 놓인 물건의 이름. 배너를 고르는 단추에 나온다. */
+        title: z.string().trim().max(20).optional(),
+        /** 편지의 한 줄. 사진 위에 나온다. */
+        text: z.string().trim().max(60).optional(),
+        /** 사진 곁에 세로로 붙는 상품. */
+        productIds: z.array(entityId).max(PICKS).default([]),
       }),
     )
     .max(12)
@@ -46,19 +51,28 @@ export const storefrontSchema = z.object({
     )
     .max(24)
     .default([]),
+  subscribe: subscribeSchema.default(emptyRules),
+  /** 편지 끝의 추신. 하단에 나온다. 비우면 나오지 않는다. */
+  ps: z.string().trim().max(80).default(""),
 });
 export type StorefrontInput = z.infer<typeof storefrontSchema>;
 export type StorefrontView = {
   name: string;
-  banners: StorefrontInput["banners"];
+  banners: (Omit<StorefrontInput["banners"][number], "productIds"> & {
+    products: ProductView[];
+  })[];
   collections: {
     title: string;
     image?: ImageAsset;
     products: ProductView[];
   }[];
   categories: CategoryView[];
+  /** `ready` 가 false 면 카드 등록을 아직 받을 수 없다. */
+  subscribe: SubscribeRules & {
+    ready: boolean;
+    shipping: { fee: number; freeFrom: number };
+  };
+  ps: string;
 };
-export const emptyStorefront = (): StorefrontInput => ({
-  banners: [],
-  collections: [],
-});
+export const emptyStorefront = (): StorefrontInput =>
+  storefrontSchema.parse({});

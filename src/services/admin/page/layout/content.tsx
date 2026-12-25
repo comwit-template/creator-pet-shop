@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   MessageSquare,
   CreditCard,
+  Repeat,
   Users,
   Settings,
 } from "lucide-react";
@@ -26,6 +27,7 @@ const navGroups: AdminNavGroup[] = [
       { label: "상품과 SKU", href: adminRoutes.products, icon: Package },
       { label: "재고", href: adminRoutes.inventory, icon: Boxes },
       { label: "주문과 배송", href: adminRoutes.orders, icon: ShoppingBag },
+      { label: "정기배송", href: adminRoutes.subscriptions, icon: Repeat },
       { label: "결제와 환불", href: adminRoutes.payments, icon: CreditCard },
       { label: "고객", href: adminRoutes.customers, icon: Users },
       { label: "알림", href: adminRoutes.notifications, icon: MessageSquare },

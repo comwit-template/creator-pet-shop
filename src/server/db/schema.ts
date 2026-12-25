@@ -154,10 +154,13 @@ export const orders = sqliteTable(
     total: integer("total").notNull(),
     shippingAddress: text("shipping_address").notNull(),
     customerEmail: text("customer_email").notNull(),
+    /** 정기배송이 만든 주문이면 그 id. 한 번만 산 주문은 null. */
+    subscriptionId: text("subscription_id"),
     expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
     ...timestamps(),
   },
   (t) => [
+    index("orders_subscription_idx").on(t.subscriptionId, t.status),
     uniqueIndex("orders_number_uq").on(t.number),
     uniqueIndex("orders_request_uq").on(t.customerId, t.requestKey),
     index("orders_customer_idx").on(t.customerId, t.deletedAt, t.createdAt),
@@ -276,6 +279,10 @@ export const payments = sqliteTable(
     idempotencyKey: text("idempotency_key").notNull(),
     pendingRefundId: text("pending_refund_id"),
     mode: text("mode", { enum: ["test", "live"] }).notNull(),
+    /** 결제위젯과 자동결제는 토스 키가 다르다. 승인한 키로만 조회하고 취소할 수 있다. */
+    channel: text("channel", { enum: ["widget", "billing"] })
+      .notNull()
+      .default("widget"),
     method: text("method"),
     receiptUrl: text("receipt_url"),
     lastError: text("last_error"),
@@ -426,6 +433,56 @@ export const mediaAssets = sqliteTable(
   (t) => [
     uniqueIndex("media_storage_key_uq").on(t.storageKey),
     index("media_owner_idx").on(t.ownerId, t.status, t.createdAt),
+  ],
+);
+
+/**
+ * 정기배송 하나. 다음 결제일이 되면 `/cron/bill-subscriptions` 가 주문을 하나 만들고 등록한 카드로 결제한다.
+ * 결제가 승인되면 그 자리에서 다음 결제일을 뒤로 미루므로 같은 회차를 두 번 결제하지 않는다.
+ */
+export const subscriptions = sqliteTable(
+  "subscriptions",
+  {
+    id: id(),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => appAuthUser.id),
+    customerEmail: text("customer_email").notNull(),
+    skuId: text("sku_id")
+      .notNull()
+      .references(() => skus.id),
+    quantity: integer("quantity").notNull(),
+    weeks: integer("weeks").notNull(),
+    /** 신청할 때의 값. 상품 가격을 올려도 이미 받는 사람은 그대로다. */
+    unitPrice: integer("unit_price").notNull(),
+    shippingFee: integer("shipping_fee").notNull(),
+    shippingAddress: text("shipping_address").notNull(),
+    /** pending: 카드 등록 창으로 보낸 뒤 아직 돌아오지 않음. 하루가 지나면 지운다. */
+    status: text("status", {
+      enum: ["pending", "active", "past_due", "ended"],
+    })
+      .notNull()
+      .default("pending"),
+    /** 다음 결제일 `YYYY-MM-DD`(한국). */
+    nextOn: text("next_on").notNull(),
+    /** 건너뛰기 전의 결제일. 그날이 오기 전이면 되돌릴 수 있다. */
+    skippedFrom: text("skipped_from"),
+    /** 토스 빌링키. 화면, 응답, 로그에 절대 내보내지 않는다. */
+    billingKey: text("billing_key"),
+    cardLabel: text("card_label").notNull().default(""),
+    failedCount: integer("failed_count").notNull().default(0),
+    endedAt: integer("ended_at", { mode: "timestamp_ms" }),
+    endReason: text("end_reason").notNull().default(""),
+    ...timestamps(),
+  },
+  (t) => [
+    index("subscriptions_customer_idx").on(t.customerId, t.status, t.nextOn),
+    index("subscriptions_due_idx").on(t.status, t.nextOn),
+    index("subscriptions_list_idx").on(t.deletedAt, t.createdAt),
+    check(
+      "subscriptions_values_check",
+      sql`${t.quantity} BETWEEN 1 AND 9 AND ${t.weeks} BETWEEN 1 AND 12 AND ${t.unitPrice} > 0 AND ${t.shippingFee} >= 0`,
+    ),
   ],
 );
 

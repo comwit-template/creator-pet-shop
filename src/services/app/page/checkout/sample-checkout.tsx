@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useCart } from "@/services/app/state/cart";
 import { useCheckout } from "@/services/app/state/checkout";
 import { useUser } from "@/services/app/state/user";
 import { Button } from "@/lib/components/ui/button";
+import { storefrontText as text } from "@/lib/ui-text";
+import { AddressFields } from "@/services/app/_components/address-fields";
 import { OrderLines } from "./order-lines";
 
-/** 견본 상점의 주문서. 배송지와 결제를 묻지 않고 이 브라우저에만 주문을 남긴다. */
+/** 견본 상점의 주문서. 적은 배송지는 어디에도 남기지 않고, 이 브라우저에만 주문을 남긴다. */
 export function SampleCheckout() {
   const router = useRouter();
   const shopper = useUser((s) => s.me.data);
@@ -19,37 +22,52 @@ export function SampleCheckout() {
     actions: s.actions,
     pending: s.isSaving,
   }));
-  if (!cart.data) return null;
+  const hydrated = useHydrated();
+  if (!cart.data || !hydrated) return null;
   if (!cart.data.items.length)
     return (
-      <div className="mx-auto max-w-xl space-y-5 px-5 py-12">
-        <Link href="/cart">장바구니로 돌아가기</Link>
-      </div>
+      <main className="shop-section do-checkout">
+        <h1 className="shop-page-title">주문서</h1>
+        <div className="shop-empty">
+          <p>담은 상품이 없어요.</p>
+          <Button asChild>
+            <Link href="/products">상품 둘러보기</Link>
+          </Button>
+        </div>
+      </main>
     );
   return (
-    <section className="mx-auto max-w-xl space-y-5 px-5 py-12">
-      <h1 className="text-display-sm">주문서</h1>
-      <OrderLines
-        items={cart.data.items}
-        shippingFee={cart.data.shippingFee}
-      />
-      <p className="rounded-card bg-muted p-4 text-body-sm">
-        견본 상점이라 실제로 결제되거나 배송되지 않아요. 주문은 이 브라우저에만
-        남아요.
-      </p>
-      <Button
-        className="w-full"
-        size="lg"
-        disabled={pending || cart.data.items.some((line) => !line.purchasable)}
-        onClick={async () => {
+    <main className="shop-section do-checkout">
+      <Link href="/cart" className="do-more">
+        {text.cart}로 돌아가기
+      </Link>
+      <h1 className="shop-page-title">주문서</h1>
+      <OrderLines items={cart.data.items} shippingFee={cart.data.shippingFee} />
+      <form
+        className="do-form"
+        onSubmit={async (event) => {
+          event.preventDefault();
           const id = await actions.placeSample();
           if (!id) return;
           router.replace("/account/orders/" + id);
           await cartActions.refresh();
         }}
       >
-        {cart.data.totalLabel} 견본 주문하기
-      </Button>
-    </section>
+        <h2>배송지</h2>
+        <AddressFields />
+        <Button
+          className="do-wide"
+          type="submit"
+          disabled={
+            pending || cart.data.items.some((line) => !line.purchasable)
+          }
+        >
+          {cart.data.totalLabel} 주문하기
+        </Button>
+        <p className="do-note">
+          {text.sampleOrder} 적은 배송지는 저장하지 않아요.
+        </p>
+      </form>
+    </main>
   );
 }

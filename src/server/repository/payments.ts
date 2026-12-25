@@ -10,6 +10,7 @@ import {
   refundItems,
   refunds,
   skus,
+  subscriptions,
   webhookEvents,
 } from "@/server/db/schema";
 import {
@@ -18,7 +19,13 @@ import {
   TossError,
   type TossPayment,
 } from "@/server/payments";
-import type { ConfirmInput, ListFilter, RefundInput } from "@/lib/commerce";
+import {
+  addDays,
+  todayKst,
+  type ConfirmInput,
+  type ListFilter,
+  type RefundInput,
+} from "@/lib/commerce";
 import {
   audit,
   CommerceError,
@@ -27,6 +34,7 @@ import {
   paginate,
   stamp,
   updated,
+  type Executor,
 } from "./commerce-support";
 import { removeOrdered } from "./cart";
 import { consumeReservations, releaseReservations } from "./orders";
@@ -46,7 +54,7 @@ function verifyProvider(
     "PAYMENT_MISMATCH",
   );
 }
-async function markUnknown(id: string, error: unknown) {
+export async function markUnknown(id: string, error: unknown) {
   const db = await getDb();
   const code =
     error instanceof TossError
@@ -81,19 +89,18 @@ async function markUnknown(id: string, error: unknown) {
   });
 }
 export async function applyProvider(paymentId: string, remote: TossPayment) {
-  const settings = getPaymentConfiguration();
-  ensure(
-    remote.mId === settings.mid && remote.currency === "KRW",
-    "결제 상점과 통화를 확인해주세요.",
-    "PAYMENT_MISMATCH",
-  );
-  const db = await getDb();
   return atomic(async (tx, add) => {
     const [payment] = await tx
       .select()
       .from(payments)
       .where(eq(payments.id, paymentId));
     ensure(payment, "결제를 찾을 수 없습니다.");
+    const settings = getPaymentConfiguration(payment.channel);
+    ensure(
+      remote.mId === settings.mid && remote.currency === "KRW",
+      "결제 상점과 통화를 확인해주세요.",
+      "PAYMENT_MISMATCH",
+    );
     ensure(
       payment.mode === settings.mode,
       "결제 환경이 주문과 다릅니다.",
@@ -142,7 +149,9 @@ export async function applyProvider(paymentId: string, remote: TossPayment) {
       );
       await consumeReservations(tx, add, order.id);
       // The approval is the one place every path (return URL, webhook, reconciliation) passes once.
-      await removeOrdered(tx, add, order);
+      if (order.subscriptionId)
+        await advanceSubscription(tx, add, order.subscriptionId);
+      else await removeOrdered(tx, add, order);
       if (remote.status === "DONE") enqueue(tx, add, "paid", order);
       add(
         audit(tx, "payment", "payment.approved", order.id, {
@@ -209,6 +218,47 @@ export async function applyProvider(paymentId: string, remote: TossPayment) {
       );
     return order.id;
   });
+}
+/** 결제가 승인된 회차를 닫고 다음 결제일을 정한다. 승인과 함께 저장해 같은 회차를 두 번 결제하지 않는다. */
+async function advanceSubscription(
+  tx: Executor,
+  add: AddStatement,
+  subscriptionId: string,
+) {
+  const [subscription] = await tx
+    .select()
+    .from(subscriptions)
+    .where(eq(subscriptions.id, subscriptionId));
+  if (!subscription || subscription.status === "ended") return;
+  add(
+    tx
+      .update(subscriptions)
+      .set({
+        status: "active",
+        nextOn: addDays(todayKst(), subscription.weeks * 7),
+        skippedFrom: null,
+        failedCount: 0,
+        ...updated(),
+      })
+      .where(eq(subscriptions.id, subscriptionId)),
+  );
+}
+/** 자동결제의 승인. 결제위젯과 달리 결제 키를 승인 응답에서 처음 받는다. */
+export async function applyCharge(paymentId: string, remote: TossPayment) {
+  await atomic(async (tx, add) => {
+    const [payment] = await tx
+      .select()
+      .from(payments)
+      .where(eq(payments.id, paymentId));
+    if (payment && !payment.paymentKey)
+      add(
+        tx
+          .update(payments)
+          .set({ paymentKey: remote.paymentKey, ...updated() })
+          .where(eq(payments.id, paymentId)),
+      );
+  });
+  return applyProvider(paymentId, remote);
 }
 export async function confirm(input: ConfirmInput, customerId: string) {
   const settings = getPaymentConfiguration();
@@ -305,20 +355,32 @@ export async function confirm(input: ConfirmInput, customerId: string) {
   }
 }
 export async function reconcile(paymentId: string) {
-  const settings = getPaymentConfiguration();
   const db = await getDb();
   const [payment] = await db
     .select()
     .from(payments)
     .where(eq(payments.id, paymentId));
-  ensure(payment?.paymentKey, "조회할 결제 키가 없습니다.");
+  ensure(
+    payment?.paymentKey || payment?.channel === "billing",
+    "조회할 결제 키가 없습니다.",
+  );
+  const settings = getPaymentConfiguration(payment.channel);
   ensure(
     payment.mode === settings.mode,
     "결제 환경이 주문과 다릅니다.",
     "ORDER_MODE_MISMATCH",
   );
   if (payment.pendingRefundId) return retryRefund(payment.pendingRefundId);
-  const remote = await toss.find(payment.paymentKey, payment.mode);
+  if (!payment.paymentKey) {
+    const found = await toss.findByOrder(payment.providerOrderId, payment.mode);
+    ensure(found, "승인된 결제를 찾지 못했습니다.", "PAYMENT_PENDING");
+    return applyCharge(payment.id, found);
+  }
+  const remote = await toss.find(
+    payment.paymentKey,
+    payment.mode,
+    payment.channel,
+  );
   return applyProvider(payment.id, remote);
 }
 export async function requestRefund(input: RefundInput, actorId: string) {
@@ -491,7 +553,11 @@ export async function retryRefund(refundId: string) {
   const reason = `${refund.reason} [${refund.id}]`;
   try {
     // Reuse the same persisted idempotency key and body on every attempt.
-    let remote = await toss.find(payment.paymentKey, payment.mode);
+    let remote = await toss.find(
+      payment.paymentKey,
+      payment.mode,
+      payment.channel,
+    );
     verifyProvider(payment, remote);
     let cancellation = remote.cancels?.find(
       (c) =>
@@ -512,6 +578,7 @@ export async function retryRefund(refundId: string) {
         reason,
         payment.mode,
         refund.id,
+        payment.channel,
       );
       verifyProvider(payment, remote);
       cancellation = remote.cancels?.find(

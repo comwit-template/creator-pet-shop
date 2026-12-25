@@ -148,6 +148,7 @@ export async function save(input: ProductInput, actorId: string) {
     await ensureUploaded(tx, [
       ...input.images,
       ...input.detail.scenes.map((scene) => scene.image),
+      ...(input.detail.trial.image ? [input.detail.trial.image] : []),
     ]);
     const data = {
       name: input.name,

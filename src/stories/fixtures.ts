@@ -4,8 +4,10 @@ import {
   formatPriceRange,
   formatOptions,
   formatOrderNumber,
+  schedule,
 } from "@/lib/commerce";
 import { kstCompactDateTime } from "@/lib/kst";
+import { isFood } from "@/lib/feeding";
 import { sampleData } from "@/lib/sample-shop";
 import type {
   ProductView,
@@ -15,6 +17,7 @@ import type {
   DashboardView,
   CustomerView,
   SettingsView,
+  SubscriptionRow,
 } from "@/lib/commerce";
 import type { ListQuery } from "@/services/admin/_components/commerce";
 export const product: ProductView = {
@@ -162,6 +165,65 @@ export const settings: SettingsView = {
   storageReady: true,
   appUrl: "https://shop.example.test",
 };
+const subscriptionOf = (
+  item: ProductView,
+  skuIndex: number,
+  patch: Partial<SubscriptionRow> & { nextOn: string; weeks: number },
+): SubscriptionRow => {
+  const sku = item.skus[skuIndex] ?? item.skus[0];
+  const quantity = patch.quantity ?? 1;
+  const total = sku.price * quantity;
+  return {
+    id: `subscription-${item.id}-${patch.nextOn}`,
+    productId: item.id,
+    name: item.name,
+    optionLabel: sku.optionLabel,
+    image: item.images[0] ?? null,
+    quantity,
+    total,
+    totalLabel: formatMoney(total),
+    status: "active",
+    statusLabel: "받는 중",
+    skipped: false,
+    cardLabel: "예시카드 끝자리 0000",
+    customerEmail: customer.email,
+    endReason: "",
+    createdLabel: kstCompactDateTime(new Date("2026-12-04T09:00:00+09:00")),
+    ...schedule(patch.nextOn, patch.weeks),
+    ...patch,
+  };
+};
+export const subscription = subscriptionOf(product, 0, {
+  nextOn: "2027-01-15",
+  weeks: 4,
+});
+/** 정기배송으로 받을 수 있는 견본 상품. 상품을 바꿔도 스토리가 깨지지 않게 이름으로 고르지 않는다. */
+const foods = sampleData.products.filter(({ detail }) => isFood(detail));
+const foodAt = (index: number) => foods[index % foods.length] ?? product;
+/** 소개 화면에 쓰는 정기배송 목록. */
+export const sampleSubscriptions: SubscriptionRow[] = [
+  subscriptionOf(foodAt(0), 1, { nextOn: "2027-01-08", weeks: 4 }),
+  subscriptionOf(foodAt(1), 0, {
+    nextOn: "2027-01-12",
+    weeks: 2,
+    quantity: 2,
+    customerEmail: "guest-2@example.test",
+  }),
+  subscriptionOf(foodAt(2), 1, {
+    nextOn: "2027-02-05",
+    weeks: 4,
+    skipped: true,
+    customerEmail: "guest-3@example.test",
+  }),
+  subscriptionOf(foodAt(4), 0, {
+    nextOn: "2027-01-03",
+    weeks: 6,
+    status: "past_due",
+    statusLabel: "결제 확인 필요",
+    customerEmail: "guest-4@example.test",
+  }),
+];
+
 /** 견본 상점을 채운 화면. 관리자 화면을 소개용으로 찍을 때도 쓴다: `parameters: { apiMock: { data: sampleStore } }` */
 export const sampleStore = {
   products: sampleData.products.map((item) => ({
@@ -170,11 +232,18 @@ export const sampleStore = {
   })),
   categories: sampleData.categories,
   storefront: {
-    banners: sampleData.home.banners,
-    collections: sampleData.home.collections.map(({ products, ...section }) => ({
-      ...section,
+    banners: sampleData.home.banners.map(({ products, ...banner }) => ({
+      ...banner,
       productIds: products.map((item) => item.id),
     })),
+    collections: sampleData.home.collections.map(
+      ({ products, ...section }) => ({
+        ...section,
+        productIds: products.map((item) => item.id),
+      }),
+    ),
+    subscribe: sampleData.home.subscribe,
+    ps: sampleData.home.ps,
   },
   cart: {},
 };

@@ -17,6 +17,7 @@ export const adminRoutes = {
   products: `${ADMIN_BASE_PATH}/products`,
   inventory: `${ADMIN_BASE_PATH}/inventory`,
   orders: `${ADMIN_BASE_PATH}/orders`,
+  subscriptions: `${ADMIN_BASE_PATH}/subscriptions`,
   payments: `${ADMIN_BASE_PATH}/payments`,
   notifications: `${ADMIN_BASE_PATH}/notifications`,
   customers: `${ADMIN_BASE_PATH}/customers`,

@@ -293,6 +293,7 @@ Table orders {
   total integer [not null]
   shipping_address text [not null]
   customer_email text [not null]
+  subscription_id text [note: 'Set when a delivery made this order']
   expires_at integer [not null]
   created_at integer [not null]
   updated_at integer [not null]
@@ -319,6 +320,7 @@ Table payments {
   idempotency_key text [not null]
   pending_refund_id text
   mode text [not null]
+  channel text [not null, default: 'widget', note: 'widget | billing']
   method text
   receipt_url text
   last_error text
@@ -538,3 +540,31 @@ Table storefront_content {
   updated_at integer [not null]
   deleted_at integer
 }
+
+// 정기배송. 결제일마다 orders 에 보통 주문이 하나 생긴다.
+Table subscriptions {
+  id text [pk, not null]
+  customer_id text [not null]
+  customer_email text [not null]
+  sku_id text [not null]
+  quantity integer [not null, note: '1–9']
+  weeks integer [not null, note: 'Delivery interval']
+  unit_price integer [not null, note: 'Price agreed at the start']
+  shipping_fee integer [not null]
+  shipping_address text [not null, note: 'Validated JSON; emptied when it ends']
+  status text [not null, default: 'pending', note: 'pending | active | past_due | ended']
+  next_on text [not null, note: 'Next charge date YYYY-MM-DD (KST)']
+  skipped_from text [note: 'Charge date before a skip']
+  billing_key text [note: 'Toss billing key. Never leaves the server']
+  card_label text [not null, default: '']
+  failed_count integer [not null, default: 0]
+  ended_at integer
+  end_reason text [not null, default: '']
+  created_at integer [not null]
+  updated_at integer [not null]
+  deleted_at integer
+}
+
+Ref: subscriptions.customer_id > app_auth__user.id
+
+Ref: subscriptions.sku_id > skus.id
