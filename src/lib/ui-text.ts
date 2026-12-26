@@ -206,9 +206,9 @@ export const storefrontText = {
   banners: "스토어 배너",
   diary: "먹여 본 기록",
   subscribe: "정기배송",
-  sponsored: "협찬 받은 상품",
+  sponsored: "협찬 상품",
   cart: "장바구니",
-  sampleOrder: "견본 상점이라 실제로 주문되거나 결제되지 않아요.",
+  sampleOrder: "견본 주문은 이 브라우저에만 저장합니다. 실제 주문 접수, 결제, 배송은 없습니다.",
   pages: {
     home: "홈",
     products: "상품 목록",

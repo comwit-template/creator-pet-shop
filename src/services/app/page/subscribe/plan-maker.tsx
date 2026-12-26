@@ -18,7 +18,6 @@ import { isFood, KG } from "@/lib/feeding";
 import { shopInfo } from "@/lib/shop-info";
 import { sampleShop } from "@/lib/shop-mode";
 import type { StorefrontView } from "@/lib/storefront";
-import { storefrontText as text } from "@/lib/ui-text";
 import { useHydrated } from "@/lib/use-hydrated";
 import { AddressFields } from "@/services/app/_components/address-fields";
 import { PlanFields, PlanResult } from "@/services/app/_components/plan-fields";
@@ -42,7 +41,7 @@ export function PlanMaker({ params }: { params: URLSearchParams }) {
   if (!rules?.open || !foods.length)
     return (
       <div className="shop-empty">
-        <p>지금은 정기배송을 새로 받지 않아요.</p>
+        <p>현재 정기배송 신규 신청을 받지 않습니다.</p>
         <Button size="lg" asChild>
           <Link href="/products">상품 둘러보기</Link>
         </Button>
@@ -132,7 +131,11 @@ function Start({
         );
         if (!started) return;
         setAgreed(false);
-        toast.success("정기배송을 시작했어요.");
+        toast.success(
+          sampleShop
+            ? "체험 일정을 이 브라우저에 저장했습니다."
+            : "정기배송을 시작했습니다.",
+        );
         document
           .querySelector(".do-mine")
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -154,20 +157,24 @@ function Start({
           </dd>
         </div>
         <div>
-          <dt>{supply.weeks}주마다 결제</dt>
+          <dt>
+            {supply.weeks}주마다 {sampleShop ? "예상 금액" : "결제"}
+          </dt>
           <dd>{formatMoney(charge.total)}</dd>
         </div>
         <div>
-          <dt>첫 결제는 오늘, 다음 결제는</dt>
+          <dt>{sampleShop ? "다음 결제일 (체험)" : "다음 결제일"}</dt>
           <dd>{next}</dd>
         </div>
       </dl>
       {!inStock ? (
-        <p role="status">지금은 재고가 모자라요. 다른 용량을 골라 주세요.</p>
+        <p role="status">
+          재고가 부족합니다. 다른 용량이나 배송 주기를 선택해 주세요.
+        </p>
       ) : !rules.ready ? (
         <p role="status">
-          카드 등록을 준비하고 있어요. 먼저 받고 싶으면 {shopInfo.email}로 알려
-          주세요.
+          현재 정기배송 카드 등록을 지원하지 않습니다. 문의는 {shopInfo.email}로
+          보내 주세요.
         </p>
       ) : !me ? (
         <Button size="lg" asChild>
@@ -176,20 +183,31 @@ function Start({
       ) : (
         <>
           {!sampleShop && <AddressFields required />}
-          {rules.terms && <p className="do-fine">{rules.terms}</p>}
+          {sampleShop && (
+            <p>
+              체험 일정은 이 브라우저에만 저장합니다. 실제 신청, 결제, 배송은
+              없습니다.
+            </p>
+          )}
+          {rules.terms && (
+            <p className="do-fine">
+              {sampleShop && "실제 신청 시 적용할 조건 · "}
+              {rules.terms}
+            </p>
+          )}
           <Label className="do-agree">
             <Checkbox
               checked={agreed}
               onCheckedChange={(checked) => setAgreed(checked === true)}
             />
-            {supply.weeks}주마다 {formatMoney(charge.total)}이 자동으로 결제되는
-            것을 확인했어요.
+            {sampleShop
+              ? "배송 주기와 회차별 예상 금액을 확인했습니다."
+              : `${supply.weeks}주마다 ${formatMoney(charge.total)} 자동 결제에 동의합니다.`}
           </Label>
           {error && <Alert tone="destructive">{error}</Alert>}
           <Button size="lg" type="submit" disabled={!agreed || busy}>
-            {sampleShop ? "정기배송 시작하기" : "카드 등록하고 시작하기"}
+            {sampleShop ? "체험 일정 저장" : "카드 등록하고 시작하기"}
           </Button>
-          {sampleShop && <p className="do-fine">{text.sampleOrder}</p>}
         </>
       )}
     </form>

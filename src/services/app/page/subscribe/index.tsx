@@ -1,5 +1,6 @@
 "use client";
 import { Suspense } from "react";
+import { sampleShop } from "@/lib/shop-mode";
 import { AppScreen } from "@/lib/components/ui/app-screen";
 import { storefrontText as text } from "@/lib/ui-text";
 import { usePageParams } from "@/lib/use-page-params";
@@ -31,17 +32,18 @@ function RouteBody() {
   return <Body params={usePageParams("/subscribe")} />;
 }
 const RESULTS: Record<string, string> = {
-  paid: "정기배송을 시작했어요. 첫 봉지를 준비할게요.",
-  stock: "그사이 품절되어 시작하지 못했어요. 결제된 것은 없어요.",
-  declined:
-    "카드 결제가 되지 않았어요. 카드 한도와 유효기간을 확인하고 다시 해 주세요.",
+  paid: "첫 회차 결제 결과는 주문 내역에서, 다음 결제일은 정기배송 내역에서 확인해 주세요.",
+  stock: "품절로 정기배송을 시작하지 못했습니다. 결제 금액은 없습니다.",
+  declined: "카드 결제에 실패했습니다. 카드 한도와 유효기간을 확인해 주세요.",
   unknown:
-    "카드사의 답을 기다리고 있어요. 다시 누르지 않아도 확인되는 대로 보내 드려요.",
-  failed: "시작하지 못했어요. 주문 내역을 확인하고 다시 해 주세요.",
-  canceled: "카드 등록을 멈췄어요. 결제된 것은 없어요.",
+    "카드사에 결제 결과를 확인 중입니다. 다시 신청하기 전에 주문 내역을 확인해 주세요.",
+  failed:
+    "정기배송을 시작하지 못했습니다. 주문 내역을 확인한 뒤 다시 시도해 주세요.",
+  canceled: "카드 등록을 취소했습니다. 결제 금액은 없습니다.",
 };
 function Body({ params }: { params: URLSearchParams }) {
-  const result = RESULTS[params.get("result") ?? ""];
+  const key = params.get("result") ?? "";
+  const result = !sampleShop && Object.hasOwn(RESULTS, key) && RESULTS[key];
   return (
     <>
       {result && (

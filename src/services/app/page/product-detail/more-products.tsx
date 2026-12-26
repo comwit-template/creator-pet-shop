@@ -8,10 +8,8 @@ const COUNT = 6;
 
 /** 첫 화면에서 이 상품과 한 장면에 놓인 것부터, 모자라면 같은 카테고리와 나머지로 채운다. */
 export function MoreProducts({ product }: { product: ProductView }) {
-  const { home, items } = useCatalog((s) => ({
-    home: s.home.suspend().data,
-    items: s.list.suspend(ALL_PRODUCTS).data.items,
-  }));
+  const items = useCatalog((s) => s.list.suspend(ALL_PRODUCTS)).data.items;
+  const home = useCatalog((s) => s.home.suspend()).data;
   const scene = home?.banners.find(({ products }) =>
     products.some(({ id }) => id === product.id),
   );

@@ -29,7 +29,7 @@ export function PlanFields({
         <div
           className="do-foods"
           role="group"
-          aria-label="무엇을"
+          aria-label="상품"
           ref={showPicked}
         >
           {products.map(({ id, name, images }) => (
@@ -45,7 +45,7 @@ export function PlanFields({
         </div>
       )}
       {!photos && products.length > 1 && (
-        <Choice label="무엇을">
+        <Choice label="상품">
           {products.map(({ id, name }) => (
             <Pick
               key={id}
@@ -99,7 +99,7 @@ export function PlanFields({
           onChange={(event) => plan.setKg(clamp(Number(event.target.value)))}
         />
       </fieldset>
-      <Choice label="하루 횟수">
+      <Choice label="급여 횟수">
         {Array.from({ length: maxTimes }, (_, index) => index + 1).map(
           (count) => (
             <Pick
@@ -169,16 +169,15 @@ export function PlanResult({
   if (!daily)
     return (
       <p className="do-plan-none" role="status">
-        이 몸무게는 급여표에 없어요. 포장에 적힌 권장량을 보고 상품 상세에서
-        골라 주세요.
+        급여표에 없는 몸무게입니다. 제품 포장의 권장 급여량을 확인해 주세요.
       </p>
     );
   if (!supply || !best)
     return (
       <p className="do-plan-none" role="status">
         {pack
-          ? "이 용량으로는 한 번에 아홉 봉지가 넘어요. 더 큰 용량을 골라 주세요."
-          : "이 용량은 며칠 가는지 셈할 수 없어요. 다른 용량을 골라 주세요."}
+          ? "이 주기에는 9봉지보다 더 필요합니다. 다른 용량을 선택해 주세요."
+          : "급여 기간을 계산할 수 없습니다. 다른 용량을 선택해 주세요."}
       </p>
     );
   const left = spare(supply.days, supply.weeks);
@@ -188,26 +187,26 @@ export function PlanResult({
   );
   const each =
     product.detail.feeding.basis === "day"
-      ? `한 번에 ${daily.once}${unit}씩 ${times}번, 하루 ${daily.day}${unit}`
-      : `한 번에 ${daily.once}${unit}, 하루 ${daily.day}${unit}`;
+      ? `하루 급여량 ${daily.day}${unit} · ${times}회로 나눠 한 번에 약 ${daily.once}${unit}`
+      : `하루 급여량 ${daily.day}${unit} · 한 번에 ${daily.once}${unit}씩 ${times}회`;
   const received = supply.packs > 1 ? `${supply.packs}봉지로` : "한 봉지로";
   return (
     <div className="do-plan-result">
       <p className="do-plan-each">{each}</p>
       <p className="do-plan-line" role="status">
-        {received} <b>{supply.days}일</b>.{" "}
-        <span>{supply.weeks}주마다 받으면 돼요.</span>
+        {received} 약 <b>{supply.days}일</b>{" "}
+        <span>· 배송 주기 {supply.weeks}주</span>
       </p>
       <DayGrid
         dots={dots}
         rowLabel={(week) => `${week + 1}주`}
         after={{
           week: supply.weeks,
-          text: left ? `다음 봉지. ${left}일치가 남아 있어요` : "다음 봉지",
+          text: left ? `다음 결제일 · 약 ${left}일분 남음` : "다음 결제일",
         }}
-        label={`${received} ${supply.days}일을 먹고 ${supply.weeks}주마다 받아요.`}
+        label={`${received} 약 ${supply.days}일, 배송 주기 ${supply.weeks}주`}
       />
-      <div className="do-weeks" role="group" aria-label="받는 주기">
+      <div className="do-weeks" role="group" aria-label="배송 주기">
         {rules.weeks.map((weeks) => (
           <Button
             key={weeks}
@@ -218,7 +217,7 @@ export function PlanResult({
             onClick={() => plan.setWeeks(weeks)}
           >
             {weeks}주마다
-            {weeks === best.weeks && <small>권해요</small>}
+            {weeks === best.weeks && <small>추천</small>}
           </Button>
         ))}
       </div>

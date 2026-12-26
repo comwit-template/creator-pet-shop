@@ -13,7 +13,7 @@ export default function Diary() {
         <Suspense
           fallback={
             <p className="shop-loading" role="status">
-              기록을 펼치는 중…
+              기록을 불러오는 중…
             </p>
           }
         >

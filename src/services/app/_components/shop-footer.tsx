@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, Suspense } from "react";
 import Link from "next/link";
+import { sampleShop } from "@/lib/shop-mode";
 import { shopInfo } from "@/lib/shop-info";
 import { storefrontText as text } from "@/lib/ui-text";
 import { useCatalog } from "@/services/app/state/catalog";
@@ -18,30 +19,34 @@ export function ShopFooter() {
         <Link href="/subscribe">{text.pages.subscribe}</Link>
         <Link href="/account/orders">{text.pages.orders}</Link>
       </nav>
-      <p>
-        <a href={`mailto:${shopInfo.email}`}>{shopInfo.email}</a>
-        <br />
-        {[shopInfo.phone, shopInfo.hours].filter(Boolean).join(" · ")}
-        {[
-          { name: "인스타그램", href: shopInfo.instagram },
-          { name: "유튜브", href: shopInfo.youtube },
-        ]
-          .filter(({ href }) => Boolean(href))
-          .map(({ name, href }) => (
-            <Fragment key={name}>
-              <br />
-              <Link href={href} rel="noreferrer" target="_blank">
-                {name}
-              </Link>
-            </Fragment>
-          ))}
-      </p>
-      <p>
-        {shopInfo.company} · 대표 {shopInfo.owner} · 사업자등록번호{" "}
-        {shopInfo.businessNumber}
-        <br />
-        통신판매업 {shopInfo.mailOrderNumber} · {shopInfo.address}
-      </p>
+      {!sampleShop && (
+        <>
+          <p>
+            <a href={`mailto:${shopInfo.email}`}>{shopInfo.email}</a>
+            <br />
+            {[shopInfo.phone, shopInfo.hours].filter(Boolean).join(" · ")}
+            {[
+              { name: "인스타그램", href: shopInfo.instagram },
+              { name: "유튜브", href: shopInfo.youtube },
+            ]
+              .filter(({ href }) => Boolean(href))
+              .map(({ name, href }) => (
+                <Fragment key={name}>
+                  <br />
+                  <Link href={href} rel="noreferrer" target="_blank">
+                    {name}
+                  </Link>
+                </Fragment>
+              ))}
+          </p>
+          <p>
+            {shopInfo.company} · 대표 {shopInfo.owner} · 사업자등록번호{" "}
+            {shopInfo.businessNumber}
+            <br />
+            통신판매업 {shopInfo.mailOrderNumber} · {shopInfo.address}
+          </p>
+        </>
+      )}
     </footer>
   );
 }

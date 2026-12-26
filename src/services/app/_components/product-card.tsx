@@ -30,7 +30,7 @@ export function ProductCard({
   const soldOut = product.skus.every((item) => !item.active || !item.available);
   const small = [
     soldOut && "품절",
-    trial.meals.length > 0 && `${trial.meals.length}일 먹여 봤어요`,
+    trial.meals.length > 0 && `급여 기록 ${trial.meals.length}일`,
     sponsored && text.sponsored,
   ].filter((line) => typeof line === "string");
   return (

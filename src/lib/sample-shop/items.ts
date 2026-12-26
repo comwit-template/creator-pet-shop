@@ -62,7 +62,7 @@ export const subscribe = {
   weeks: [2, 3, 4, 6],
   discount: 0,
   terms:
-    "시작하는 날 첫 봉지를 결제하고, 고른 주마다 같은 금액을 결제해요. 다음 결제일 전날까지 건너뛰거나 해지할 수 있어요.",
+    "신청일에 첫 회차 금액을 결제하고 이후 선택한 배송 주기마다 같은 금액을 자동 결제합니다. 다음 결제일 전날까지 한 회차를 건너뛰거나 해지할 수 있습니다.",
 };
 export const ps = "간식은 하나 남겨 뒀어.";
 
@@ -71,33 +71,16 @@ const none = "none";
 const days = (count: number, except: Record<number, Meal> = {}): Meal[] =>
   Array.from({ length: count }, (_, index) => except[index + 1] ?? "all");
 
-/** 판매자만 아는 정보. 견본에는 지어 적지 않는다. */
-const TO_FILL = "포장에 적힌 그대로 채울 자리예요";
-const feedFacts: [name: string, value: string][] = [
-  ["성분등록번호", TO_FILL],
-  ["사료의 종류", TO_FILL],
-  ["원료", TO_FILL],
-  ["등록성분량", TO_FILL],
-  ["유통기한", TO_FILL],
-  ["제조업자", TO_FILL],
-];
+const feedFacts = (size: string): [string, string][] => [["용량", size]];
 const goodsFacts = (
   size: string,
   ...rest: [name: string, value: string][]
-): [name: string, value: string][] => [
-  ["크기", size],
-  ...rest,
-  ["소재", "판매자가 확인해 적을 자리예요"],
-  ["만든 곳", "판매자가 확인해 적을 자리예요"],
-];
-
-export const detailNotice =
-  "사진은 AI로 만들었고 가격, 용량, 급여표, 기록은 예시예요.";
+): [name: string, value: string][] => [["크기", size], ...rest];
 
 const bowlScene = {
   image: "life-bowl.webp",
-  title: "아침 일곱 시",
-  text: "그릇을 내려놓고 물부터 갈아 줘요.",
+  title: "아침 급여",
+  text: "식사와 함께 물도 새로 갈아 줍니다.",
 };
 const walkScene = {
   image: "life-walk.webp",
@@ -124,7 +107,7 @@ export const items: SampleItem[] = [
     options: [{ name: "용량", values: ["1.6kg", "4kg"] }],
     prices: { "1.6kg": 26000, "4kg": 58000 },
     description:
-      "올리브가 아침저녁으로 먹는 밥이에요. 알갱이가 새끼손톱만 해서 작은 입으로도 잘 씹어요.",
+      "닭고기와 보리로 만든 사료입니다. 알갱이는 새끼손톱 정도 크기이며, 한 봉지에 1.6kg 또는 4kg입니다.",
     images: ["chicken-barley.webp"],
     feeding: {
       basis: "day",
@@ -141,7 +124,7 @@ export const items: SampleItem[] = [
     trial: {
       from: "2026-11-02",
       meals: days(28, { 1: some, 2: some, 5: some, 13: none, 14: some }),
-      text: "사흘째부터는 먼저 그릇 앞에 앉아 있어요.",
+      text: "처음 이틀은 남기고 사흘째 그릇을 비웠어요.",
       image: "note-bowl.webp",
       notes: [
         ["2026-11-02", "먹던 밥에 반만 섞어 줬다. 새 알갱이만 골라 남겼다."],
@@ -154,11 +137,11 @@ export const items: SampleItem[] = [
       {
         image: "taste-grain.webp",
         title: "닭고기와 보리",
-        text: "손바닥에 덜어 보면 보리 껍질이 보여요.",
+        text: "알갱이에 보리 껍질이 섞여 있습니다.",
       },
       bowlScene,
     ],
-    facts: feedFacts,
+    facts: feedFacts("1.6kg, 4kg"),
   },
   {
     id: "salmon-potato",
@@ -168,7 +151,7 @@ export const items: SampleItem[] = [
     options: [{ name: "용량", values: ["1.6kg", "4kg"] }],
     prices: { "1.6kg": 29000, "4kg": 65000 },
     description:
-      "닭고기를 쉬는 달에 먹인 밥이에요. 봉지를 열면 구운 생선 냄새가 나요.",
+      "연어와 감자로 만든 사료입니다. 구운 생선 향이 나며, 한 봉지에 1.6kg 또는 4kg입니다.",
     images: ["salmon-potato.webp"],
     feeding: {
       basis: "day",
@@ -185,7 +168,7 @@ export const items: SampleItem[] = [
     trial: {
       from: "2026-12-01",
       meals: days(18, { 1: none, 2: some, 3: some, 4: some, 9: some }),
-      text: "나흘은 남겼고, 닷새째부터 잘 먹었어요.",
+      text: "첫날은 먹지 않았고 닷새째 처음 다 먹었어요.",
       image: "note-left.webp",
       notes: [
         ["2026-12-01", "냄새만 맡고 돌아섰다."],
@@ -194,7 +177,7 @@ export const items: SampleItem[] = [
       ],
     },
     scenes: [bowlScene],
-    facts: feedFacts,
+    facts: feedFacts("1.6kg, 4kg"),
   },
   {
     id: "sweet-potato-chew",
@@ -204,7 +187,7 @@ export const items: SampleItem[] = [
     options: [{ name: "용량", values: ["30개", "60개"] }],
     prices: { "30개": 12000, "60개": 22000 },
     description:
-      "고구마만 썰어 천천히 말렸어요. 겉은 질기고 속은 쫀득해서 한 개를 오래 씹어요.",
+      "고구마만 썰어 말린 간식입니다. 겉은 질기고 속은 쫀득합니다. 30개입과 60개입 중에서 고를 수 있습니다.",
     images: ["sweet-potato-chew.webp"],
     feeding: {
       basis: "once",
@@ -230,10 +213,10 @@ export const items: SampleItem[] = [
       {
         image: "taste-sweet-potato.webp",
         title: "고구마 하나",
-        text: "두께가 조금씩 달라요. 두꺼운 것부터 골라 가더라고요.",
+        text: "고구마 조각마다 두께가 조금씩 다릅니다.",
       },
     ],
-    facts: feedFacts,
+    facts: feedFacts("30개, 60개"),
   },
   {
     id: "duck-strip",
@@ -244,7 +227,7 @@ export const items: SampleItem[] = [
     prices: { "20개": 15000, "40개": 28000 },
     soldOut: ["40개"],
     description:
-      "길게 찢어지는 오리 안심이에요. 산책 나가기 전에 반으로 잘라 줘요.",
+      "결을 따라 길게 찢을 수 있는 오리 안심 간식입니다. 한 봉지에 20개 또는 40개가 들어 있습니다.",
     images: ["duck-strip.webp"],
     feeding: {
       basis: "once",
@@ -258,7 +241,7 @@ export const items: SampleItem[] = [
     trial: {
       from: "2026-12-07",
       meals: days(10, { 6: some }),
-      text: "열흘 중 하루만 물고 가서 숨겨 뒀어요.",
+      text: "열흘 중 하루는 먹다 남겼어요.",
       notes: [
         ["2026-12-07", "포장을 뜯기도 전에 앉아 있었다."],
         ["2026-12-12", "먹다가 방석 밑에 넣어 뒀다."],
@@ -266,7 +249,7 @@ export const items: SampleItem[] = [
     },
     sponsored: true,
     scenes: [doorScene],
-    facts: feedFacts,
+    facts: feedFacts("20개, 40개"),
   },
   {
     id: "oat-biscuit",
@@ -275,7 +258,7 @@ export const items: SampleItem[] = [
     price: 14000,
     options: [{ name: "용량", values: ["60개"] }],
     description:
-      "소금과 설탕을 넣지 않고 구운 동전만 한 비스킷이에요. 앉아, 기다려를 연습할 때 하나씩 써요.",
+      "소금과 설탕을 넣지 않고 구운 동전 크기의 비스킷입니다. 한 봉지에 60개가 들어 있습니다.",
     images: ["oat-biscuit.webp"],
     feeding: {
       basis: "once",
@@ -290,7 +273,7 @@ export const items: SampleItem[] = [
     trial: {
       from: "2026-10-19",
       meals: days(14, { 1: some, 8: some }),
-      text: "바삭한 소리에 먼저 달려와요.",
+      text: "첫날에는 반만 먹었어요.",
       image: "note-tin.webp",
       notes: [
         ["2026-10-19", "처음에는 굴리고 놀다가 반만 먹었다."],
@@ -298,7 +281,7 @@ export const items: SampleItem[] = [
       ],
     },
     scenes: [bowlScene],
-    facts: feedFacts,
+    facts: feedFacts("60개"),
   },
   {
     id: "rope-leash",
@@ -311,11 +294,11 @@ export const items: SampleItem[] = [
       { value: "생성", color: "#e4dcc6" },
     ],
     description:
-      "손에 감아도 배기지 않는 굵은 면 줄이에요. 비를 한 번 맞고 나면 더 부드러워져요.",
+      "길이 150cm, 굵기 1.2cm의 면 밧줄입니다. 무게는 180g이며 올리브와 생성(내추럴) 두 가지 색상입니다.",
     images: ["rope-leash.webp"],
     trial: {
       from: "2026-09-01",
-      text: "매일 두 번, 석 달 넘게 쓰고 있어요.",
+      text: "산책 줄 손잡이의 변화",
       image: "note-walk.webp",
       notes: [
         ["2026-09-01", "새 줄이라 뻣뻣했다. 물에 담갔다 말렸다."],
@@ -334,11 +317,11 @@ export const items: SampleItem[] = [
     options: [{ name: "크기", values: ["S", "M", "L"] }],
     soldOut: ["L"],
     description:
-      "고리가 하나뿐인 얇은 가죽 목줄이에요. 털이 긴 목에도 엉키지 않아요.",
+      "폭 1.8cm의 가죽 목줄입니다. 목둘레에 맞춰 S(22–28cm), M(27–35cm), L(34–44cm) 중에서 골라 주세요.",
     images: ["leather-collar.webp"],
     trial: {
       from: "2026-08-20",
-      text: "넉 달째, 구멍이 하나도 늘어나지 않았어요.",
+      text: "목둘레 31cm인 올리브의 M 착용 기록",
       notes: [
         ["2026-08-20", "M을 채웠다. 손가락 두 개가 들어간다."],
         ["2026-11-20", "색이 진해졌다. 크림은 한 번 발랐다."],
@@ -362,11 +345,11 @@ export const items: SampleItem[] = [
     category: "walk",
     price: 24000,
     description:
-      "배변 봉투와 간식 한 줌이 들어가요. 산책 줄에 걸어 두면 따로 챙길 게 없어요.",
+      "산책 줄에 걸 수 있는 11 × 14cm 주머니입니다. 배변 봉투와 간식을 함께 담을 수 있습니다.",
     images: ["walk-pouch.webp"],
     trial: {
       from: "2026-10-05",
-      text: "주머니를 드는 순간부터 따라와요.",
+      text: "산책 준비와 똑딱이 소리",
       notes: [["2026-10-05", "똑딱이 소리를 하루 만에 외웠다."]],
     },
     scenes: [doorScene],
@@ -379,11 +362,11 @@ export const items: SampleItem[] = [
     price: 28000,
     options: [{ name: "크기", values: ["S", "M"] }],
     description:
-      "사진마다 올리브가 두르고 있는 그 목도리예요. 목에 한 번 두르고 구멍에 끼워요.",
+      "목에 한 번 두르고 끝을 구멍에 끼우는 목도리입니다. 길이는 S 48cm, M 60cm입니다.",
     images: ["knit-scarf.webp"],
     trial: {
       from: "2026-11-15",
-      text: "영하로 내려간 날마다 둘렀어요.",
+      text: "목도리 첫 착용과 손세탁",
       notes: [
         ["2026-11-15", "처음엔 뒷발로 긁었다. 산책을 나가니 잊었다."],
         ["2026-12-08", "손빨래했다. 줄지 않았다."],
@@ -400,11 +383,11 @@ export const items: SampleItem[] = [
     options: [{ name: "크기", values: ["작은 것", "큰 것"] }],
     prices: { "작은 것": 34000, "큰 것": 42000 },
     description:
-      "코로 밀어도 잘 움직이지 않는 묵직한 그릇이에요. 바닥이 완만해서 구석에 남는 알갱이가 없어요.",
+      "바닥이 완만하고 묵직한 도자기 그릇입니다. 지름은 작은 그릇 15cm, 큰 그릇 19cm입니다.",
     images: ["stone-bowl.webp"],
     trial: {
       from: "2026-10-01",
-      text: "그릇이 밀리는 소리가 사라졌어요.",
+      text: "스테인리스에서 도자기로 바꾼 날",
       image: "note-bowl.webp",
       notes: [
         ["2026-10-01", "스테인리스 그릇을 치우고 바꿨다."],
@@ -420,11 +403,11 @@ export const items: SampleItem[] = [
     category: "home",
     price: 16000,
     description:
-      "한 번 뜨면 사료 55g쯤 담겨요. 올리브는 아침에 한 번, 저녁에 한 번이에요.",
+      "길이 17cm의 나무 숟가락입니다. 사료 한 숟가락은 약 55g으로, 알갱이 크기에 따라 달라질 수 있습니다.",
     images: ["wood-scoop.webp"],
     trial: {
       from: "2026-11-02",
-      text: "저울을 꺼내는 일이 줄었어요.",
+      text: "한 숟가락에 담기는 사료 무게",
       notes: [["2026-11-02", "열 번 떠서 재 봤다. 53g에서 58g 사이였다."]],
     },
     scenes: [bowlScene],
@@ -436,11 +419,11 @@ export const items: SampleItem[] = [
     category: "home",
     price: 26000,
     description:
-      "뚜껑이 꼭 맞는 양철통이에요. 비스킷이 눅눅해지지 않아서 부엌에 하나, 현관에 하나 뒀어요.",
+      "지름 12cm, 높이 14cm의 양철통입니다. 뚜껑이 꼭 맞아 비스킷이나 말랭이를 담기 좋습니다.",
     images: ["treat-tin.webp"],
     trial: {
       from: "2026-10-26",
-      text: "뚜껑 여는 소리를 온 집에서 들어요.",
+      text: "귀리 비스킷을 담아 본 날",
       image: "note-tin.webp",
       notes: [["2026-10-26", "귀리 비스킷 60개가 딱 들어갔다."]],
     },
@@ -458,11 +441,11 @@ export const items: SampleItem[] = [
       { value: "올리브", color: "#6b6b3a" },
     ],
     description:
-      "소파에도 차에도 접어서 깔아 두는 담요예요. 털이 붙어도 한 번 털면 떨어져요.",
+      "소파나 차에 펴기 좋은 90 × 120cm 양모 담요입니다. 하늘색과 올리브색이 있습니다.",
     images: ["wool-blanket.webp"],
     trial: {
       from: "2026-11-20",
-      text: "앞발로 세 번 파고 나서 누워요.",
+      text: "소파에 깐 담요와 발톱 자국",
       image: "note-nap.webp",
       notes: [
         ["2026-11-20", "소파에 깔자마자 올라왔다."],
@@ -480,11 +463,11 @@ export const items: SampleItem[] = [
     options: [{ name: "크기", values: ["M", "L"] }],
     prices: { M: 72000, L: 89000 },
     description:
-      "가장자리가 낮아서 턱을 걸치고 자요. 겉감은 지퍼를 열어 따로 빨아요.",
+      "가장자리가 낮고 지퍼로 겉감을 벗겨 세탁할 수 있습니다. M은 60 × 45cm, L은 80 × 60cm입니다.",
     images: ["floor-cushion.webp"],
     trial: {
       from: "2026-10-11",
-      text: "침대에 올라오는 날이 줄었어요.",
+      text: "방석에 처음 올라간 날",
       notes: [
         ["2026-10-11", "첫날은 옆 바닥에서 잤다."],
         ["2026-10-14", "입던 티셔츠를 깔아 주니 올라갔다."],
@@ -498,12 +481,11 @@ export const items: SampleItem[] = [
     name: "발 닦는 수건",
     category: "home",
     price: 18000,
-    description:
-      "양쪽에 손을 넣는 주머니가 있어요. 현관에 걸어 두고 산책에서 돌아오면 바로 닦아요.",
+    description: "양쪽 주머니에 손을 넣어 발을 감싸 닦는 30 × 70cm 수건입니다.",
     images: ["paw-towel.webp"],
     trial: {
       from: "2026-09-18",
-      text: "네 발을 닦는 데 1분이 안 걸려요.",
+      text: "산책 후 뒷발 닦기",
       notes: [["2026-09-18", "뒷발은 아직 싫어한다."]],
     },
     scenes: [doorScene],
@@ -515,11 +497,11 @@ export const items: SampleItem[] = [
     category: "home",
     price: 13000,
     description:
-      "바닥에 떨어져도 소리가 작은 공이에요. 물고 다니기 좋게 단단하게 뭉쳤어요.",
+      "양모를 단단하게 뭉친 지름 6cm 공입니다. 바닥에 떨어질 때 소리가 작습니다.",
     images: ["wool-ball.webp"],
     trial: {
       from: "2026-10-22",
-      text: "두 달째 물고 다녀도 모양이 그대로예요.",
+      text: "소파 밑으로 들어간 공",
       notes: [["2026-10-22", "소파 밑으로 네 번 들어갔다."]],
     },
     scenes: [napScene],

@@ -3,6 +3,8 @@
 import { Suspense, useRef, useState } from "react";
 import { keepPreviousKey } from "@/lib/state";
 import { useCatalog } from "@/services/app/state/catalog";
+import type { ProductView } from "@/lib/commerce";
+import { usePortion } from "@/services/app/_components/use-plan";
 import { useMobile } from "@comwit/ui";
 import { ShopFooter } from "@/services/app/_components/shop-footer";
 import { storefrontText as text } from "@/lib/ui-text";
@@ -28,15 +30,11 @@ export default function ProductDetail({
 }: {
   productId: string | undefined;
 }) {
-  const { isMobile } = useMobile();
   const catalog = useCatalog((state) => ({
     // 뒤로 가는 동안 라우터에서 ID가 사라져도 이 화면의 마지막 조회를 유지한다.
     detail: state.detail.suspend(productId ?? keepPreviousKey),
     actions: state.actions,
   }));
-  const gallery = useRef<HTMLDivElement>(null);
-  // 옵션을 고르면 관리자에서 연결한 사진을 맨 앞에 둔다.
-  const [chosen, setChosen] = useState<string>();
   const product = catalog.detail.data;
   if (productId == null && !product && !catalog.detail.isSuccess) return null;
 
@@ -46,9 +44,31 @@ export default function ProductDetail({
 
   // 이 템플릿의 목록 항목은 곧 상세(같은 presentProduct)라 `isPartial` 동안에도 모든 필드가 있다.
   // 상세에만 있는 필드를 더하면 `catalog.detail.isPartial ? <SectionBones /> : <Section data={product.x} />` 로 가른다.
+  return (
+    <DetailBody
+      key={product.id}
+      product={product}
+      partial={catalog.detail.isPartial}
+    />
+  );
+}
+
+function DetailBody({
+  product,
+  partial,
+}: {
+  product: ProductView;
+  partial: boolean;
+}) {
+  const { isMobile } = useMobile();
+  const gallery = useRef<HTMLDivElement>(null);
+  const [chosen, setChosen] = useState<string>();
+  const portion = usePortion({
+    skuId: product.skus.find((s) => s.active && s.available > 0)?.id,
+  });
   const purchase = (
     <Purchase
-      key={product.id}
+      portion={portion}
       product={product}
       mobile={isMobile}
       onSelect={(sku) => {
@@ -69,7 +89,7 @@ export default function ProductDetail({
   return (
     <>
       <main
-        aria-busy={catalog.detail.isPartial}
+        aria-busy={partial}
         className="shop-detail"
         data-mobile={isMobile || undefined}
       >
@@ -92,19 +112,15 @@ export default function ProductDetail({
             <p className="do-verdict">
               {trial.text}
               {trial.meals.length > 0 && (
-                <small>{trial.meals.length}일 먹여 봤어요</small>
+                <small>{trial.meals.length}일 급여 기록</small>
               )}
             </p>
           )}
-          {sponsored && (
-            <p className="do-sponsored">
-              {text.sponsored}이에요. 써 보고 적은 기록은 그대로예요.
-            </p>
-          )}
+          {sponsored && <p className="do-sponsored">{text.sponsored}</p>}
           {!isMobile && purchase}
         </section>
         <Suspense>
-          <ProductRecord product={product} />
+          <ProductRecord product={product} portion={portion} />
         </Suspense>
         <Story detail={product.detail} />
         <Suspense>

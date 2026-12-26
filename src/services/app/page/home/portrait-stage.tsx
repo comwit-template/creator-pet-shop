@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/lib/components/ui/button";
 import { shopInfo } from "@/lib/shop-info";
 import type { StorefrontView } from "@/lib/storefront";
@@ -10,11 +10,8 @@ import { fromPrice } from "@/services/app/_components/product-card";
 import { QuickAdd } from "@/services/app/_components/quick-add";
 import { Shot } from "@/services/app/_components/shot";
 
-const AUTO_MS = 6500;
-
 /**
  * 사진관 초상. 자리, 빛, 강아지는 그대로이고 곁에 놓인 물건만 바뀐다. 물건을 고르면 옆에 붙은 상품 넷도 함께 바뀐다.
- * 손대지 않으면 저절로 넘어가고, 움직임을 줄인 기기에서는 넘어가지 않는다.
  */
 export function PortraitStage({
   banners,
@@ -23,36 +20,15 @@ export function PortraitStage({
 }) {
   const start = useRef<{ x: number; y: number } | null>(null);
   const [index, setIndex] = useState(0);
-  const [auto, setAuto] = useState(true);
   const current = Math.min(index, banners.length - 1);
   const banner = banners[current];
 
   const choose = (next: number) => {
-    setAuto(false);
     setIndex((next + banners.length) % banners.length);
   };
-  useEffect(() => {
-    if (
-      !auto ||
-      banners.length < 2 ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const timer = window.setTimeout(() => {
-      if (!document.hidden) setIndex((current + 1) % banners.length);
-    }, AUTO_MS);
-    return () => window.clearTimeout(timer);
-  }, [auto, banners.length, current]);
 
   return (
-    <section
-      aria-label={text.banners}
-      className="do-stage"
-      onFocus={() => setAuto(false)}
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") setAuto(false);
-      }}
-    >
+    <section aria-label={text.banners} className="do-stage">
       <div
         className="do-portrait"
         onTouchStart={({ touches }) => {
@@ -129,6 +105,7 @@ export function PortraitStage({
                 <span>
                   <b>{product.name}</b>
                   <span>{fromPrice(product)}</span>
+                  {product.detail.sponsored && <small>{text.sponsored}</small>}
                 </span>
               </Link>
               <QuickAdd product={product} className="do-strip-add">

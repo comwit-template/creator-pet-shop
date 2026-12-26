@@ -125,11 +125,11 @@ function CartItems({ userId }: { userId: string }) {
         </dl>
         {state.busy || cart.items.some((item) => !item.purchasable) ? (
           <Button size="lg" disabled>
-            주문하기
+            주문서 작성
           </Button>
         ) : (
           <Button size="lg" asChild>
-            <Link href="/checkout">주문하기</Link>
+            <Link href="/checkout">주문서 작성</Link>
           </Button>
         )}
       </div>

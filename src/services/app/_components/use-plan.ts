@@ -19,18 +19,39 @@ export type PlanStart = {
   times?: number;
   weeks?: number;
 };
+/** 상품 상세의 구매 옵션과 급여 기간 계산에서 같은 용량을 쓴다. */
+export function usePortion(start: PlanStart = {}) {
+  const [skuId, setSkuId] = useState(start.skuId);
+  const [kg, setKg] = useState(start.kg ?? petInfo.kg);
+  const [times, setTimes] = useState(start.times ?? 2);
+  const [picked, setPicked] = useState(start.weeks);
+  return {
+    skuId,
+    kg,
+    times,
+    picked,
+    setPicked,
+    setKg,
+    setTimes,
+    setSkuId(id?: string) {
+      setSkuId(id);
+      setPicked(undefined);
+    },
+  };
+}
+export type Portion = ReturnType<typeof usePortion>;
+
 /** 몸무게와 하루 횟수로 받는 주기를 셈한다. 홈, 상세, 정기배송 화면이 같은 셈을 쓴다. */
 export function usePlan(
   products: ProductView[],
   rules: StorefrontView["subscribe"],
   start: PlanStart = {},
+  portion?: Portion,
 ) {
   const [productId, setProductId] = useState(start.productId);
-  const [skuId, setSkuId] = useState(start.skuId);
-  const [kg, setKg] = useState(start.kg ?? petInfo.kg);
-  const [times, setTimes] = useState(start.times ?? 2);
-  // 손으로 고르지 않으면 셈한 주기를 따라간다. 양이 바뀌면 다시 권한다.
-  const [picked, setPicked] = useState(start.weeks);
+  const local = usePortion(start);
+  const { skuId, kg, times, picked, setPicked, setKg, setTimes, setSkuId } =
+    portion ?? local;
   const product = products.find(({ id }) => id === productId) ?? products[0];
   if (!product) return null;
 
@@ -77,11 +98,9 @@ export function usePlan(
     setProduct(id: string) {
       setProductId(id);
       setSkuId(undefined);
-      setPicked(undefined);
     },
     setSku(id: string) {
       setSkuId(id);
-      setPicked(undefined);
     },
     setKg(value: number) {
       setKg(value);

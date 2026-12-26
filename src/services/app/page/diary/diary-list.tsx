@@ -46,7 +46,7 @@ export function DiaryList() {
   return (
     <>
       <div className="do-diary-head">
-        <div className="shop-filters" role="group" aria-label="기록 거르기">
+        <div className="shop-filters" role="group" aria-label="기록 분류">
           {KINDS.map(({ id, label }) => (
             <Button
               key={id}

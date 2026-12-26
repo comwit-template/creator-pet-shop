@@ -15,7 +15,6 @@ import type { StorefrontAPI } from "@/services/app/api/storefront";
 import {
   banners,
   categories as groups,
-  detailNotice,
   items,
   pictureSize,
   ps,
@@ -111,7 +110,9 @@ const products: ProductView[] = items.map((item) => {
         value,
       })),
       table: item.table ?? { title: "", columns: [], rows: [] },
-      notice: detailNotice,
+      notice: item.feeding
+        ? "급여량과 원료, 유통기한은 제품 포장에서 확인해 주세요."
+        : "",
     },
     skus,
     priceLabel: formatPriceRange(skus.map((sku) => sku.price)),

@@ -4,12 +4,14 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatMoney, type ProductView, type SkuView } from "@/lib/commerce";
 import { shopInfo } from "@/lib/shop-info";
-import { isFood } from "@/lib/feeding";
+import { dailyFor, isFood, unitOf } from "@/lib/feeding";
 import { storefrontText as text } from "@/lib/ui-text";
 import { OptionList } from "@/services/app/_components/option-list";
 import { useCart } from "@/services/app/state/cart";
 import { useUser } from "@/services/app/state/user";
-import { fromPrice } from "@/services/app/_components/product-card";
+import type { Portion } from "@/services/app/_components/use-plan";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useCatalog } from "@/services/app/state/catalog";
 import { Stepper } from "@/services/app/_components/stepper";
 import { Button } from "@/lib/components/ui/button";
 import { Alert } from "@/lib/components/ui/alert";
@@ -27,17 +29,30 @@ const buyableSku = (product: ProductView): SkuView | undefined =>
 export function Purchase({
   product,
   mobile,
+  portion,
   onSelect,
 }: {
   product: ProductView;
   mobile: boolean;
+  portion: Portion;
   onSelect?(sku: SkuView): void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [skuId, setSkuId] = useState(() => buyableSku(product)?.id ?? "");
-  const [quantity, setQuantity] = useState(1);
-  const [added, setAdded] = useState(false);
+  const { skuId, setSkuId, kg, times, picked } = portion;
+  const [count, setCount] = useState({ skuId, value: 1 });
+  const quantity = count.skuId === skuId ? count.value : 1;
+  const [added, setAdded] = useState<string>();
+  const { feeding } = product.detail;
+  const food = isFood(product.detail);
+  const daily = dailyFor(feeding, kg, times);
+  const hydrated = useHydrated();
+  const openForDelivery = useCatalog((s) => s.home.load().data?.subscribe.open);
+  const label = food
+    ? "용량·수량 선택"
+    : product.skus.some((s) => s.options.length)
+      ? "옵션·수량 선택"
+      : "수량 선택";
   const cart = useCart((s) => ({
     busy: s.isSaving,
     error: s.error,
@@ -51,12 +66,12 @@ export function Purchase({
   async function submit(buy: boolean) {
     if (!sku || blocked) return;
     if (await cart.actions.add(sku.id, quantity)) {
-      setAdded(true);
+      setAdded(sku.id);
       setOpen(false);
       if (buy) router.push("/cart");
     }
   }
-  const addedNote = added && (
+  const addedNote = added && added === skuId && (
     <p role="status" className="do-added">
       장바구니에 담았어요. <Link href="/cart">장바구니 보기</Link>
     </p>
@@ -68,15 +83,26 @@ export function Purchase({
         disabled={cart.busy}
         hidden={product.skus.length === 1 && !product.skus[0].options.length}
       >
-        <legend>{product.skus[0]?.options[0]?.name ?? "상품 옵션"}</legend>
+        <legend>
+          {food
+            ? "일회 구매 · 용량"
+            : (product.skus[0]?.options[0]?.name ?? "상품 옵션")}
+        </legend>
+        {daily && (
+          <p className="do-fine">
+            {kg}kg · 하루 {daily.day}
+            {unitOf(feeding)} 급여 기준 (한 봉지)
+          </p>
+        )}
         <OptionList
           product={product}
           selected={skuId}
+          daily={daily?.day}
           disabled={cart.busy}
           onSelect={(item) => {
             setSkuId(item.id);
-            setQuantity(1);
-            setAdded(false);
+            setCount({ skuId: item.id, value: 1 });
+            setAdded(undefined);
             onSelect?.(item);
           }}
         />
@@ -88,7 +114,7 @@ export function Purchase({
             count={quantity}
             max={sku?.available ?? 1}
             disabled={!sku || cart.busy}
-            onChange={setQuantity}
+            onChange={(value) => setCount({ skuId, value })}
           />
           <strong>{formatMoney((sku?.price ?? 0) * quantity)}</strong>
         </div>
@@ -110,21 +136,24 @@ export function Purchase({
             disabled={blocked}
             onClick={() => void submit(false)}
           >
-            장바구니
+            담기
           </Button>
           <Button
             size="lg"
             disabled={blocked}
             onClick={() => void submit(true)}
           >
-            구매하기
+            담고 장바구니로
           </Button>
         </div>
       )}
       {!mobile && addedNote}
-      {!mobile && isFood(product.detail) && (
-        <Link href={`/subscribe?product=${product.id}`} className="do-more">
-          {text.pages.subscribe}으로 받기
+      {hydrated && food && openForDelivery && sku && canBuy && (
+        <Link
+          href={`/subscribe?product=${product.id}&sku=${sku.id}&kg=${kg}&times=${times}${picked ? `&weeks=${picked}` : ""}`}
+          className="do-more"
+        >
+          {text.pages.subscribe} 주기 선택
         </Link>
       )}
       {shopInfo.delivery && (
@@ -136,9 +165,14 @@ export function Purchase({
     <>
       {addedNote}
       <div className="shop-buy-bar">
-        <span>{fromPrice(product)}</span>
+        <span>
+          {food && sku && (
+            <small className="block text-sm">{sku.optionLabel}</small>
+          )}
+          {sku?.priceLabel ?? product.priceLabel}
+        </span>
         <Button size="lg" disabled={!canBuy} onClick={() => setOpen(true)}>
-          {canBuy ? "구매하기" : "품절"}
+          {canBuy ? label : "품절"}
         </Button>
       </div>
       <BottomSheet open={open} onOpenChange={setOpen}>

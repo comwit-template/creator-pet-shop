@@ -418,6 +418,14 @@
   text-decoration: underline;
   text-underline-offset: 6px;
 }
+@media (min-width: 769px) {
+  .do-strip small {
+    position: absolute;
+    right: 14px;
+    bottom: 18px;
+    color: var(--wood);
+  }
+}
 .do-strip-add:hover {
   color: var(--ink);
 }
@@ -1604,8 +1612,9 @@
     height: 46px;
   }
   .do-strip {
-    grid-template: none;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template: auto / repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+    padding: 0 var(--side);
     height: auto;
   }
   .do-strip li > a {
@@ -1614,26 +1623,24 @@
   }
   .do-strip .do-shot {
     height: auto;
+    aspect-ratio: 1.22;
   }
   .do-strip a > span:last-child {
     display: block;
-    padding: 8px 6px 0 8px;
-    font-size: 13px;
-    line-height: 1.4;
-  }
-  .do-strip b {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding: 8px 0 0;
+    font-size: 14px;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .do-strip-add {
     position: static;
-    justify-content: flex-start;
-    padding-left: 8px;
     font-size: 14px;
   }
   .do-collection > header {
-    display: block;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
     min-height: 0;
     padding-bottom: 12px;
   }
@@ -1647,11 +1654,13 @@
   }
   .shop-categories {
     display: flex;
-    gap: 24px;
-    margin-top: 4px;
+    gap: 20px;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    overflow-x: auto;
   }
   .do-collection > header > .do-more {
-    display: none;
+    font-size: 14px;
   }
   .do-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1727,7 +1736,7 @@
     gap: 12px;
   }
   .do-plan-fields fieldset {
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 94px minmax(0, 1fr);
   }
   .do-choice:first-child {
     grid-template-columns: minmax(0, 1fr);

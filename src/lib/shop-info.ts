@@ -5,7 +5,7 @@ export const shopInfo = {
   wordmark: "Dear Olive,",
   /** 검색 결과와 공유 미리보기에 나오는 한 문장. */
   description:
-    "강아지 올리브와 사는 사람이 직접 먹여 보고 써 본 것만 파는 가게. 몸무게로 정기배송 주기를 정해 드려요.",
+    "반려견의 몸무게에 맞춰 사료 한 봉지의 예상 급여 기간과 정기배송 주기를 확인하세요.",
   company: "디어올리브",
   owner: "홍길동",
   businessNumber: "000-00-00000",
@@ -14,7 +14,7 @@ export const shopInfo = {
   /** 하단에 나온다. 비우면 나오지 않는다. */
   hours: "평일 10:00–17:00",
   /** 배송 안내. 상품 상세의 구매 버튼 아래에 나온다. 배송비를 바꾸면(`sampleShipping`, `SHOP_SHIPPING_FEE`) 함께 고친다. 비우면 나오지 않는다. */
-  delivery: "3,000원, 5만 원 이상 무료",
+  delivery: "3,000원 · 50,000원 이상 무료",
   phone: "010-0000-0000",
   email: "hello@example.com",
   /** 하단에 나온다. 주소를 비우면 나오지 않는다. */

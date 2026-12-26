@@ -36,16 +36,18 @@ export default function Account() {
                   {text.pages.subscribe} <ChevronRight />
                 </Link>
               </li>
-              <li>
-                <a href={`mailto:${shopInfo.email}`}>
-                  고객센터 <small>{shopInfo.email}</small>
-                </a>
-              </li>
+              {!sampleShop && (
+                <li>
+                  <a href={`mailto:${shopInfo.email}`}>
+                    고객센터 <small>{shopInfo.email}</small>
+                  </a>
+                </li>
+              )}
             </ul>
             {sampleShop ? (
               <p className="text-body-sm text-soft-foreground">
-                견본 상점이라 로그인 없이 볼 수 있어요. 주문은 이 브라우저에만
-                남아요.
+                견본 주문과 정기배송 내역은 이 브라우저에만 저장합니다. 실제
+                결제와 배송은 없습니다.
               </p>
             ) : (
               <Button
